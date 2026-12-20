@@ -75,8 +75,8 @@ await context.route('**/api/**', async route => {
     if (mode === 'held') await new Promise(resolve => { releaseFrame = resolve; });
     if (mode === 'delayed') await new Promise(resolve => setTimeout(resolve, 550));
     timing.fulfilledAt = performance.now();
-    return route.fulfill({ json: { state: mode === 'fire' || mode === 'recent' ? 'alert' : 'monitoring', current_state: mode === 'recent' ? 'recent_alert' : undefined, width: 640, height: 480, inference_ms: 150,
-      detections: mode === 'fire' ? [{ label: 'fire', confidence: .9, xyxy: [100, 100, 200, 250] }] : [],
+    return route.fulfill({ json: { state: mode === 'fire' || mode === 'recent' ? 'alert' : mode === 'candidate' ? 'detecting' : 'monitoring', current_state: mode === 'recent' ? 'recent_alert' : undefined, width: 640, height: 480, inference_ms: 150,
+      detections: mode === 'fire' || mode === 'candidate' ? [{ label: 'fire', confidence: .9, xyxy: [100, 100, 200, 250] }] : [],
       alert: mode === 'fire' && frames === 1 ? { id: 'event-1', time: 'fixture-time', labels: ['fire'] } : null } });
   }
   throw new Error('Unexpected route: ' + path);
@@ -261,7 +261,7 @@ try {
   await expect(page.locator('#event-list')).toContainText('n8n đã nhận cảnh báo');
   await mkdir('test-results', { recursive: true });
   await page.screenshot({ path: 'test-results/browser-fire-monitor.png', fullPage: true });
-  expect(await page.evaluate(() => window.beepCount)).toBe(1);
+  expect(await page.evaluate(() => window.beepCount)).toBe(3);
   mode = 'recent';
   await expect(page.locator('.fire-monitor')).toHaveAttribute('data-state', 'recent_alert');
   await expect(page.locator('.fire-monitor')).toHaveClass(/\balert\b/);
@@ -270,17 +270,21 @@ try {
   expect(deliveries).toBe(1);
   mode = 'fire';
   await expect(page.locator('.fire-monitor')).toHaveAttribute('data-state', 'alert');
-  expect(await page.evaluate(() => window.beepCount)).toBe(1);
+  expect(await page.evaluate(() => window.beepCount)).toBe(3);
   expect(deliveries).toBe(1);
   mode = 'delayed';
   await expect(page.locator('.fire-monitor')).toHaveAttribute('data-state', 'monitoring');
   await expect.poll(async () => Number((await page.locator('#fps-label').textContent()).match(/Tổng ([\d.]+)/)?.[1] || 0)).toBeGreaterThanOrEqual(.5);
   await expect.poll(async () => parseFloat(await page.locator('#frame-freshness').textContent())).toBeGreaterThanOrEqual(.5);
   await expect(page.locator('#frame-freshness')).not.toContainText('Vừa cập nhật');
-  await expect.poll(() => frameTimings.filter(timing => timing.mode === 'delayed' && timing.fulfilledAt !== null).length).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => frameTimings.filter(timing => timing.mode === 'delayed' && timing.fulfilledAt !== null).length).toBeGreaterThanOrEqual(3);
   const slowFrameIndex = frameTimings.findIndex(timing => timing.mode === 'delayed');
   expect(frameTimings[slowFrameIndex + 1].requestedAt - frameTimings[slowFrameIndex].fulfilledAt).toBeLessThan(400);
   expect(maxConcurrentFrames).toBe(1);
+  mode = 'candidate';
+  await expect(page.locator('.fire-monitor')).toHaveAttribute('data-state', 'detecting');
+  await expect.poll(() => page.evaluate(() => window.beepCount)).toBe(6);
+  expect(deliveries).toBe(1);
   mode = 'fire';
   await page.locator('#stop-camera').click();
   await expect(page.locator('.fire-monitor')).toHaveAttribute('data-state', 'stopped');

@@ -20,7 +20,7 @@
   const capture = document.createElement('canvas');
   let stream = null, generation = 0, runId = '', sequence = 0, timer = null;
   let controller = null, lastResult = 0, running = false, starting = false, disposed = false;
-  let wasAlert = false, audio = null, failures = 0, blackFrames = 0;
+  let wasAlert = false, wasFire = false, clearFireFrames = 0, audio = null, failures = 0, blackFrames = 0;
   const events = new Map();
   const labels = {
     recent_alert: 'Đang theo dõi sau cảnh báo',
@@ -79,16 +79,30 @@
       ? 'Camera điện thoại chưa trả về hình ảnh. Hãy đóng ứng dụng khác đang dùng camera rồi bật giám sát lại.'
       : 'Camera HD User Facing chưa trả về hình ảnh. Hãy đóng ứng dụng khác đang dùng camera rồi bật giám sát lại.');
   }
-  function beep() {
+  function prepareAudio() {
     try {
       audio ||= new (window.AudioContext || window.webkitAudioContext)();
-      const oscillator = audio.createOscillator(), gain = audio.createGain();
-      oscillator.frequency.value = 880;
-      gain.gain.setValueAtTime(0.1, audio.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.5);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start(); oscillator.stop(audio.currentTime + 0.5);
+      if (audio.state === 'suspended') void audio.resume().catch(() => {});
     } catch (_) { /* Visual alerts remain available when audio is blocked. */ }
+  }
+  function alarm() {
+    try {
+      if (!audio || audio.state !== 'running') return;
+      const now = audio.currentTime;
+      for (let index = 0; index < 3; index++) {
+        const start = now + index * 0.42;
+        const oscillator = audio.createOscillator(), gain = audio.createGain();
+        oscillator.type = 'square';
+        oscillator.frequency.setValueAtTime(index % 2 ? 940 : 720, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.12, start + 0.025);
+        gain.gain.setValueAtTime(0.12, start + 0.29);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.36);
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(start); oscillator.stop(start + 0.37);
+        oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+      }
+    } catch (_) { /* The visual alert remains visible if sound is unavailable. */ }
   }
   async function request(url, options = {}, timeout = 45000) {
     const cancel = new AbortController();
@@ -194,7 +208,11 @@
       const resultAge = (Date.now() - capturedAt) / 1000;
       find('fps-label').textContent = 'AI ' + (data.inference_ms / 1000).toFixed(2) + ' giây/khung · Tổng ' + resultAge.toFixed(2) + ' giây';
       find('frame-freshness').textContent = resultAge.toFixed(1) + ' giây trước';
-      if (currentState === 'alert' && !wasAlert) beep();
+      const fireDetected = data.detections.some(item => item.label === 'fire');
+      if (fireDetected && !wasFire) alarm();
+      if (currentState === 'alert' && !wasAlert && !fireDetected) alarm();
+      if (fireDetected) { wasFire = true; clearFireFrames = 0; }
+      else if (currentState === 'monitoring' && ++clearFireFrames >= 3) wasFire = false;
       wasAlert = currentState === 'alert' || currentState === 'recent_alert';
       if (currentState === 'alert' && data.alert) void deliver(data.alert, blob);
     } catch (error) {
@@ -214,13 +232,15 @@
     generation += 1; running = false; starting = false; runId = ''; clearTimeout(timer); controller?.abort();
     stream?.getTracks().forEach(track => track.stop()); stream = null; video.srcObject = null; video.classList.remove('active');
     overlay.getContext('2d').clearRect(0, 0, overlay.width, overlay.height);
-    lastResult = 0; wasAlert = false; find('detection-count').textContent = '—'; find('fps-label').textContent = '—';
+    lastResult = 0; wasAlert = false; wasFire = false; clearFireFrames = 0;
+    find('detection-count').textContent = '—'; find('fps-label').textContent = '—';
     find('frame-freshness').textContent = 'Đã dừng camera'; state('stopped');
     if (oldId) return request(root.dataset.stopUrl, { body: body({ run_id: oldId }) }).catch(() => {});
     return Promise.resolve();
   }
   async function startCamera(exactFacing = false) {
     if (starting || running || disposed) return;
+    prepareAudio();
     starting = true; const version = ++generation; state('starting'); message();
     let acquired = null;
     try {
