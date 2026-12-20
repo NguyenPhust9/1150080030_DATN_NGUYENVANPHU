@@ -116,8 +116,13 @@ class PublicHomeTests(TestCase):
         response = self.client.get(reverse("public-home"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertIsNone(response.context["hero_room"])
+        self.assertEqual(response.context["hero_room"].pk, room.pk)
+        cover = response.context["hero_room"].cover_image_url
+        self.assertTrue(cover.startswith("/static/images/room-fill/studio-"))
+        self.assertContains(response, cover)
         self.assertContains(response, f'data-room-id="{room.pk}"')
+        self.assertContains(self.client.get(reverse("public-rooms")), cover)
+        self.assertContains(self.client.get(reverse("public-room-detail", args=[room.pk])), cover)
 
     def test_empty_home_remains_searchable(self):
         response = self.client.get(reverse("public-home"))

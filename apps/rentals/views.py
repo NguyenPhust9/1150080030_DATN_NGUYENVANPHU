@@ -21,6 +21,7 @@ from django.db.models.functions import Abs, TruncMonth
 from django.http import JsonResponse
 from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
@@ -142,6 +143,15 @@ def _with_cover_image(rooms):
     return rooms.annotate(cover_image_url=Subquery(latest_image.values("url")[:1]))
 
 
+def _fill_missing_room_covers(rooms):
+    """Give rooms without uploaded photos a stable generated cover image."""
+    for room in rooms:
+        if not room.cover_image_url:
+            variant = sum(room.number.encode("utf-8")) % 3 + 1
+            room.cover_image_url = static(f"images/room-fill/studio-{variant}.jpg")
+    return rooms
+
+
 def _apply_primary_image(room, selection, new_images):
     """Keep an existing cover unless the operator explicitly selects another image."""
     selected = None
@@ -189,6 +199,8 @@ def public_home(request):
         Room.objects.filter(status=Room.Status.AVAILABLE, building__is_active=True)
         .select_related("building").prefetch_related("amenities")
     ))
+    hero_room = next((room for room in rooms if room.cover_image_url), None)
+    _fill_missing_room_covers(rooms)
     rooms_by_building = {}
     buildings_by_id = {}
     for room in rooms:
@@ -211,7 +223,7 @@ def public_home(request):
         })
     context = {
         "featured_rooms": rooms[:6],
-        "hero_room": next((room for room in rooms if room.cover_image_url), None),
+        "hero_room": hero_room or (rooms[0] if rooms else None),
         "building_groups": building_groups,
         "buildings": buildings,
         "available_count": len(rooms),
@@ -251,6 +263,7 @@ def public_rooms(request):
     else:
         rooms = rooms.order_by("building__name", "floor", "number", "pk")
     page_obj = Paginator(rooms.distinct(), 12).get_page(request.GET.get("page"))
+    page_obj.object_list = _fill_missing_room_covers(list(page_obj.object_list))
     page_params = request.GET.copy()
     page_params.pop("page", None)
     return render(request, "public/room_list.html", {
@@ -298,6 +311,7 @@ def public_room_detail(request, room_id):
             related_candidates.exclude(building=room.building)
             .order_by("price_difference", "building__name", "number")[: 4 - len(related_rooms)]
         )
+    _fill_missing_room_covers([room, *related_rooms])
     contact = get_user_model().objects.filter(role="admin", is_active=True).order_by("date_joined").first()
     return render(request, "public/room_detail.html", {
         "room": room,
