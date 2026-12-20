@@ -6,6 +6,12 @@ register = template.Library()
 
 
 @register.filter
+def unlocalize(value):
+    """Use a dot-decimal value in HTML numeric attributes."""
+    return "" if value is None else str(value)
+
+
+@register.filter
 def vnd(value):
     """Format a number with Vietnamese thousands separators, without a currency suffix."""
     if value in (None, ""):
