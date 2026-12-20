@@ -61,7 +61,7 @@ export function createBuildingNavigation({ config, openDialog, onDestination, on
       : 'Nội thất mô phỏng cơ bản. Bố cục sẽ được dựng chi tiết hơn khi có tư liệu của phòng.';
     const steps = selected.floor === state.floor
       ? [`Bạn đang ở tầng ${state.floor}`, 'Đi theo đường xanh dọc hành lang', `Đi qua cửa để vào phòng ${selected.number}`]
-      : ['Đi tới thang máy ở cuối hành lang', `Nhấn F và chọn tầng ${selected.floor}`, `Đi dọc hành lang vào phòng ${selected.number}`];
+      : [`Nhấn F hoặc nút Chọn tầng để lên tầng ${selected.floor}`, `Thang máy đưa bạn tới hành lang tầng ${selected.floor}`, `Đi dọc hành lang vào phòng ${selected.number}`];
     el('selected-room-steps').replaceChildren(...steps.map(step => element('li', step)));
     el('building-route-start').textContent = `Chỉ đường tới ${selected.number}`;
     floorPlan();
@@ -95,7 +95,7 @@ export function createBuildingNavigation({ config, openDialog, onDestination, on
     floorButton.dataset.elevatorFloor = floor;
     floorButton.append(element('strong', `Tầng ${floor}`), element('small', `${rooms.length} phòng`));
     floorButton.addEventListener('click', () => {
-      if (!state.nearElevator || floor === state.floor) return;
+      if (floor === state.floor) return;
       el('tour-elevator-dialog').close();
       onFloor(floor);
     });
@@ -105,7 +105,6 @@ export function createBuildingNavigation({ config, openDialog, onDestination, on
 
   function openMap() { renderSelection(); openDialog('tour-building-dialog'); }
   function openElevator() {
-    if (!state.nearElevator) return false;
     openDialog('tour-elevator-dialog');
     return true;
   }
@@ -136,7 +135,8 @@ export function createBuildingNavigation({ config, openDialog, onDestination, on
     el('mini-floor-label').textContent = `Vị trí của bạn · Tầng ${state.floor}`;
     el('building-location').textContent = `Bạn đang ở tầng ${state.floor}`;
     el('elevator-current').textContent = `Hiện tại: tầng ${state.floor}`;
-    el('tour-elevator').hidden = !state.nearElevator;
+    el('tour-elevator').hidden = false;
+    el('tour-elevator').querySelector('span').textContent = `Tầng ${state.floor}/${floors.length} · Chọn tầng`;
     floorRows.forEach((row, floor) => row.classList.toggle('is-current', floor === state.floor));
     roomButtons.forEach((button, number) => button.classList.toggle('is-here', number === state.room && state.inside));
     floorButtons.forEach((button, floor) => {
@@ -148,7 +148,7 @@ export function createBuildingNavigation({ config, openDialog, onDestination, on
     });
     if (destination) {
       el('route-instruction').textContent = state.floor !== destination.floor
-        ? (state.nearElevator ? `Nhấn F hoặc nút thang máy, chọn tầng ${destination.floor}.` : `Đi theo đường xanh tới thang máy, lên tầng ${destination.floor}.`)
+        ? `Nhấn F hoặc nút Chọn tầng, rồi chọn tầng ${destination.floor}.`
         : state.inside && state.room === destination.number ? `Bạn đã tới phòng ${destination.number}. Có thể tiếp tục tham quan.`
           : `Đi dọc hành lang theo đường xanh rồi vào cửa ${destination.number}.`;
     }

@@ -128,10 +128,8 @@ try {
   await expect(page.locator('#tour-building-dialog')).toBeHidden();
   await expect(page.locator('#room-tour')).toHaveAttribute('data-destination', 'A303');
   await expect(page.locator('#tour-route')).toContainText('A303');
-  await page.keyboard.press('f');
-  await expect(page.locator('#tour-elevator-dialog')).toBeHidden();
-  await moveUntil('a', state => state.x < -17.8, 'walk along floor one to elevator');
   await expect(page.locator('#tour-elevator')).toBeVisible();
+  await expect(page.locator('#tour-elevator')).toContainText('1/5');
   await page.keyboard.press('f');
   await expect(page.locator('#tour-elevator-dialog')).toBeVisible();
   await expect(page.locator('[data-elevator-floor]')).toHaveCount(5);
@@ -161,7 +159,7 @@ try {
   await page.locator('#tour-elevator').click();
   await page.locator('[data-elevator-floor="1"]').click();
   await expect(page.locator('#room-tour')).toHaveAttribute('data-floor', '1', { timeout: 15000 });
-  console.log('Five-floor map, target A303, physical elevator approach, floor travel and simulated interior passed.');
+  console.log('Five-floor map, target A303, direct floor selection, floor travel and simulated interior passed.');
 
   stage = 'five original rooms and reference media remain available';
   for (const [number, x, photos] of [['A105', -13.85, 1], ['A104', -10.25, 2], ['A103', -6.65, 2], ['A102', -3.05, 2], ['A101', .55, 2]]) {
