@@ -6,6 +6,7 @@ urlpatterns = [
     path("", views.public_home, name="public-home"),
     path("phong-cho-thue/", views.public_rooms, name="public-rooms"),
     path("phong-cho-thue/<uuid:room_id>/", views.public_room_detail, name="public-room-detail"),
+    path("phong-cho-thue/<uuid:room_id>/tham-quan-3d/", room_walkthrough.public_room_walkthrough, name="public-room-walkthrough"),
     path("ve-chung-toi/", views.public_about, name="public-about"),
     path("lien-he/", views.public_contact, name="public-contact"),
     path("quan-ly/", views.dashboard, name="dashboard"),

@@ -24,7 +24,7 @@ try {
   const config = JSON.parse(document.getElementById("tour-config").textContent);
   const [THREE, { buildRoomTourWorld }, { createWalker }, { createWalkthroughMotion }, { createBuildingNavigation }] = await Promise.all([
     import("../vendor/three/three.module.js"),
-    import("./room-tour-world.js?v=enclosed-entry-1"),
+    import("./room-tour-world.js?v=a104-window-2"),
     import("./walkthrough-avatar.js?v=a105-tour-1"),
     import("./walkthrough-motion.js?v=enclosed-entry-1"),
     import("./building-tour-navigation.js?v=building-tour-1"),

@@ -1,7 +1,7 @@
 import { buildA101World } from './a101-world.js?v=a105-tour-1';
 import { buildA102World } from './a102-world.js?v=a105-tour-1';
 import { buildA103World } from './a103-world.js?v=a105-tour-1';
-import { buildA104World } from './a104-world.js?v=a105-tour-1';
+import { buildA104World } from './a104-world.js?v=a104-window-2';
 import { buildA105World } from './a105-world.js?v=a105-tour-1';
 import { buildGenericRoomWorld } from './generic-room-world.js?v=building-tour-1';
 import { buildTourLandscape } from './tour-landscape.js?v=landscape-1';

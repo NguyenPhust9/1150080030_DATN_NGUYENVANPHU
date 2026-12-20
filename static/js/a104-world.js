@@ -124,23 +124,23 @@ export function buildA104World(THREE, scene, { offsetX = -10.8 } = {}) {
     rod([-1.38, 4.35, -6.35], [1.39, 4.35, -6.35], .028, redPipe);
     rod([1.39, 4.35, -6.35], [1.39, 4.06, -6.35], .028, redPipe);
 
-    // The photographed front balcony is adapted to the shared corridor entrance.
-    // Its dark glazing, curtains and AC are retained; the rear wood door stays closed.
+    // The photographed balcony glazing is adapted to the shared corridor.
+    // Keep its window frame flush with the wall; an exterior balcony rail would
+    // project into the hallway and make this opening look crooked from A105.
     solid(-1.58, 2.25, 0, .24, 4.5, .18, facade);
     solid(-.2, 2.25, 0, .4, 4.5, .18, facade);
     solid(-.93, 3.45, 0, 1.22, 2.1, .18, facade, false);
     solid(1.4, 2.25, 0, .6, 4.5, .18, facade);
     solid(.55, 3.375, 0, 1.1, 2.25, .18, facade, false);
     obstacle(-.85, 0, 1.7, .2, 0, 2.4);
-    const glass = mat('glass', '#c4d5d4', { transparent: true, opacity: .22, roughness: .14, depthWrite: false });
-    box(-.93, 1.2, -.01, 1.17, 2.35, .025, glass).castShadow = false;
+    const glass = mat('glass', '#c4d5d4', { transparent: true, opacity: .16, roughness: .14, depthWrite: false });
+    box(-.93, 1.2, -.035, 1.17, 2.35, .012, glass).castShadow = false;
     for (const x of [-1.55, -.94, -.32]) box(x, 1.2, -.012, .045, 2.4, .075, iron);
     for (const y of [.035, 2.385]) box(-.93, y, -.012, 1.28, .055, .075, iron);
     box(-.6, 1.16, -.075, .023, .2, .035, iron);
-    for (const y of [.16, 1.1]) box(-.93, y, .09, 1.2, .034, .034, iron);
-    for (let i = 0; i < 8; i++) box(-1.49 + i * .16, .63, .09, .018, .94, .025, iron);
+    box(-.93, .025, .035, 1.28, .05, .13, facade);
     const curtain = mat('curtain', '#424b50', { roughness: .95 });
-    for (const x of [-1.51, -.28]) {
+    for (const x of [-1.43, -.43]) {
         for (let i = 0; i < 6; i++) cylinder(x + (i - 2.5) * .038, 1.22, -.135 - (i % 2) * .014, .026, 2.38, curtain);
         box(x, .94, -.168, .25, .075, .045, mat('curtainTie', '#31393c'));
     }

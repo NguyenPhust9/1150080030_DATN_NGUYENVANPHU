@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
-from .models import RoomMedia
+from .models import Room, RoomMedia
 from .permissions import get_accessible_rooms, is_tenant
 
 
@@ -22,14 +22,43 @@ def room_walkthrough(request, room_id):
         accessible_rooms.select_related("building"),
         pk=room_id,
     )
-    # The shared corridor must not reveal a neighbour's room or media to a
-    # tenant who only has permission to enter their own room.
+    return_url = (
+        reverse("tenant-rooms")
+        if is_tenant(request.user)
+        else reverse("room-update", args=[room.id])
+    )
+    return _render_walkthrough(request, room, accessible_rooms, return_url)
+
+
+@require_GET
+def public_room_walkthrough(request, room_id):
+    public_rooms = Room.objects.filter(
+        status=Room.Status.AVAILABLE,
+        building__is_active=True,
+    )
+    room = get_object_or_404(public_rooms.select_related("building"), pk=room_id)
+    return _render_walkthrough(
+        request,
+        room,
+        Room.objects.filter(building_id=room.building_id),
+        reverse("public-room-detail", args=[room.id]),
+        public=True,
+    )
+
+
+def _render_walkthrough(request, room, visible_rooms, return_url, public=False):
+    # Public visitors can explore the whole building, but only available rooms
+    # have their real photos and videos exposed.
     tour_rooms = []
     room_details = []
-    for tour_room in accessible_rooms.filter(
+    for tour_room in visible_rooms.filter(
         building_id=room.building_id,
     ).prefetch_related("media").order_by("floor", "number"):
-        media = list(tour_room.media.all())
+        media = (
+            list(tour_room.media.all())
+            if not public or tour_room.status == Room.Status.AVAILABLE
+            else []
+        )
         tour_rooms.append({
             "number": tour_room.number,
             "images": [item for item in media if item.media_type == RoomMedia.MediaType.IMAGE],
@@ -45,11 +74,6 @@ def room_walkthrough(request, room_id):
             "hasMedia": bool(media),
         })
     entry_room = next(item for item in tour_rooms if item["number"] == room.number)
-    return_url = (
-        reverse("tenant-rooms")
-        if is_tenant(request.user)
-        else reverse("room-update", args=[room.id])
-    )
     return render(request, "rentals/room_walkthrough.html", {
         "room": room,
         "room_images": entry_room["images"],

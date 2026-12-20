@@ -109,6 +109,35 @@ class RoomWalkthroughTests(TestCase):
                 self.assertEqual(response.status_code, 302)
                 self.assertIn("next=" + url, response.url)
 
+    def test_public_detail_opens_current_room_in_3d(self):
+        detail_url = reverse("public-room-detail", args=[self.room.id])
+        tour_url = reverse("public-room-walkthrough", args=[self.room.id])
+        detail = self.client.get(detail_url)
+        self.assertContains(detail, f'href="{tour_url}"')
+
+        tour = self.client.get(tour_url)
+        self.assertEqual(tour.status_code, 200)
+        self.assertEqual(tour.context["room"], self.room)
+        self.assertEqual(tour.context["tour_config"]["entryRoom"], self.room.number)
+        self.assertEqual(tour.context["return_url"], detail_url)
+
+    def test_public_3d_tour_shows_whole_building_without_private_media(self):
+        self.adjacent_room.status = Room.Status.OCCUPIED
+        self.adjacent_room.save(update_fields=["status"])
+        tour_url = reverse("public-room-walkthrough", args=[self.room.id])
+        response = self.client.get(tour_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.adjacent_room.number, response.context["tour_config"]["rooms"])
+        self.assertIn(self.other_room.number, response.context["tour_config"]["rooms"])
+        self.assertEqual(len(response.context["tour_config"]["rooms"]), 6)
+        self.assertNotContains(response, self.adjacent_image.url)
+        self.assertNotContains(response, self.adjacent_video.url)
+        self.assertNotContains(response, self.private_image.url)
+        self.assertEqual(
+            self.client.get(reverse("public-room-walkthrough", args=[self.adjacent_room.id])).status_code,
+            404,
+        )
+
     def test_owner_sees_only_room_media_and_edit_return_link(self):
         self.client.force_login(self.owner)
         response = self.client.get(self.url)

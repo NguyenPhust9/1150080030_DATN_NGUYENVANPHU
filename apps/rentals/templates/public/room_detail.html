@@ -3,26 +3,195 @@
 {% block content %}
 <section class="public-section room-detail">
   <nav class="detail-breadcrumb" aria-label="Đường dẫn"><a href="{% url 'public-home' %}">Trang chủ</a><i data-lucide="chevron-right"></i><a href="{% url 'public-rooms' %}">Tìm phòng</a><i data-lucide="chevron-right"></i><span>{{ room.building.name }}</span><i data-lucide="chevron-right"></i><strong>Phòng {{ room.number }}</strong></nav>
-  <a class="back-link" href="{% url 'public-rooms' %}">← Quay lại danh sách</a>
+  <a class="back-link" href="{% url 'public-rooms' %}"><i data-lucide="arrow-left"></i> Quay lại danh sách</a>
   <div class="room-detail-grid">
     <div class="room-gallery">
-      <div class="detail-visual">{% if room.cover_image_url %}<img id="room-main-image" src="{{ room.cover_image_url }}" alt="Ảnh phòng {{ room.number }}">{% if room_images|length > 1 %}<button type="button" class="gallery-arrow previous" data-gallery-direction="-1" aria-label="Ảnh trước"><i data-lucide="chevron-left"></i></button><button type="button" class="gallery-arrow next" data-gallery-direction="1" aria-label="Ảnh tiếp theo"><i data-lucide="chevron-right"></i></button>{% endif %}{% else %}<span>🛏️</span>{% endif %}</div>
-      {% if room_images %}<div class="room-gallery-thumbs" aria-label="Ảnh phòng">{% for media in room_images %}<button type="button" class="room-gallery-thumb{% if forloop.first %} active{% endif %}" data-image-url="{{ media.url }}" data-image-index="{{ forloop.counter0 }}" aria-label="Xem ảnh {{ forloop.counter }}"><img src="{{ media.url }}" alt="Ảnh {{ forloop.counter }} của phòng {{ room.number }}" loading="lazy"></button>{% endfor %}</div>{% endif %}
-      {% if room_videos %}<h2>Video phòng</h2><div class="room-gallery-videos">{% for media in room_videos %}<video src="{{ media.url }}" controls preload="metadata" aria-label="Video phòng {{ room.number }} số {{ forloop.counter }}"></video>{% endfor %}</div>{% endif %}
+      <div class="detail-visual{% if not room.cover_image_url %} no-image{% endif %}"{% if room.cover_image_url %} role="button" tabindex="0" aria-label="Nhấn để xem ảnh lớn"{% endif %}>
+        {% if room.cover_image_url %}
+          <img id="room-main-image" src="{{ room.cover_image_url }}" alt="Ảnh phòng {{ room.number }}">
+          {% if room_images|length > 1 %}
+            <button type="button" class="gallery-arrow previous" data-gallery-direction="-1" aria-label="Ảnh trước"><i data-lucide="chevron-left"></i></button>
+            <button type="button" class="gallery-arrow next" data-gallery-direction="1" aria-label="Ảnh tiếp theo"><i data-lucide="chevron-right"></i></button>
+            <span class="gallery-counter" id="gallery-counter">1 / {{ room_images|length }}</span>
+          {% endif %}
+          <button type="button" class="gallery-zoom-btn" id="open-lightbox-btn" aria-label="Phóng to ảnh phòng"><i data-lucide="zoom-in"></i></button>
+        {% else %}
+          <span>🛏️</span>
+        {% endif %}
+      </div>
+      {% if room_images %}<div class="room-gallery-thumbs" aria-label="Ảnh phòng">{% for media in room_images %}<button type="button" class="room-gallery-thumb{% if forloop.first %} active{% endif %}" data-image-url="{{ media.url }}" data-image-index="{{ forloop.counter0 }}" aria-label="Xem ảnh {{ forloop.counter }}"{% if forloop.first %} aria-current="true"{% endif %}><img src="{{ media.url }}" alt="Ảnh {{ forloop.counter }} của phòng {{ room.number }}" loading="lazy"></button>{% endfor %}</div>{% endif %}
+      {% if room_videos %}<h2 class="room-gallery-section-title">Video phòng</h2><div class="room-gallery-videos">{% for media in room_videos %}<video src="{{ media.url }}" controls preload="metadata" aria-label="Video phòng {{ room.number }} số {{ forloop.counter }}"></video>{% endfor %}</div>{% endif %}
     </div>
     <article class="detail-card">
       <span class="availability">Còn trống</span>
       <p class="room-location">{{ room.building.name }} · Tầng {{ room.floor }}</p>
       <h1>Phòng {{ room.number }}</h1>
-      <p class="detail-address">{{ room.building.address }}</p>
+      <p class="detail-address"><i data-lucide="map-pin"></i><span>{{ room.building.address }}</span></p>
       <div class="price-large">{{ room.monthly_rent|vnd }} đ <span>/ tháng</span></div>
+      <a class="room-tour-link" href="{% url 'public-room-walkthrough' room.id %}"><i data-lucide="box"></i><span>Xem phòng dưới dạng 3D</span><i data-lucide="arrow-up-right"></i></a>
       <div class="detail-grid"><div><span>Diện tích</span><strong>{{ room.area|default:"Chưa cập nhật" }}{% if room.area %} m²{% endif %}</strong></div><div><span>Số người tối đa</span><strong>{{ room.max_occupants }} người</strong></div><div><span>Tiền cọc</span><strong>{{ room.deposit_amount|vnd }} đ</strong></div><div><span>Trạng thái</span><strong>{{ room.get_status_display }}</strong></div></div>
       <h2>Tiện nghi</h2><div class="amenity-list">{% for item in amenities %}<span><i data-lucide="{{ item.icon }}"></i>{{ item.name }}</span>{% empty %}<span><i data-lucide="circle-ellipsis"></i>Đang cập nhật</span>{% endfor %}</div>
-      {% if room.description %}<h2>Mô tả</h2><p>{{ room.description|linebreaksbr }}</p>{% endif %}
-      <div class="contact-card"><span class="contact-avatar">{{ contact.get_full_name|default:contact.username|first|upper }}</span><div class="contact-info"><small>Người liên hệ</small><strong>{{ contact.get_full_name|default:contact.username }}</strong><span>{{ contact.get_role_display }}</span></div><div class="contact-actions"><a class="btn" href="mailto:1150080030@sv.hcmunre.edu.vn"><i data-lucide="mail"></i> 1150080030@sv.hcmunre.edu.vn</a><a class="btn primary" href="tel:0902966704"><i data-lucide="phone"></i> Gọi 0902966704</a></div></div>
+      {% if room.description %}<h2>Mô tả</h2><p class="detail-description">{{ room.description|linebreaksbr }}</p>{% endif %}
+      <div class="contact-card"><span class="contact-avatar">{{ contact.get_full_name|default:contact.username|first|upper }}</span><div class="contact-info"><small>Người liên hệ</small><strong>{{ contact.get_full_name|default:contact.username }}</strong><span>{{ contact.get_role_display }}</span></div><div class="contact-actions"><a class="btn primary" href="tel:0902966704"><i data-lucide="phone"></i> Gọi 0902966704</a><a class="btn" href="mailto:1150080030@sv.hcmunre.edu.vn"><i data-lucide="mail"></i> 1150080030@sv.hcmunre.edu.vn</a></div></div>
     </article>
   </div>
   {% if related_rooms %}<section class="related-rooms"><div class="related-heading"><div><span class="eyebrow">CÓ THỂ BẠN QUAN TÂM</span><h2>Phòng tương tự</h2><p>Các phòng còn trống có vị trí và mức giá gần với lựa chọn của bạn.</p></div><a href="{% url 'public-rooms' %}">Xem tất cả <i data-lucide="arrow-right"></i></a></div><div class="room-grid related-room-grid">{% for room in related_rooms %}{% include "public/room_card.html" %}{% endfor %}</div></section>{% endif %}
 </section>
-<script>document.addEventListener("DOMContentLoaded",()=>{const main=document.getElementById("room-main-image"),visual=main?.closest(".detail-visual"),thumbs=[...document.querySelectorAll(".room-gallery-thumb")];if(!main||!visual)return;let current=Math.max(0,thumbs.findIndex(item=>item.classList.contains("active")));function show(index){if(!thumbs.length)return;current=(index+thumbs.length)%thumbs.length;main.src=thumbs[current].dataset.imageUrl;thumbs.forEach((item,i)=>item.classList.toggle("active",i===current));visual.classList.remove("zoomed")}thumbs.forEach((button,index)=>button.addEventListener("click",()=>show(index)));document.querySelectorAll("[data-gallery-direction]").forEach(button=>button.addEventListener("click",()=>show(current+Number(button.dataset.galleryDirection))));visual.addEventListener("mouseenter",event=>{if(!event.target.closest(".gallery-arrow"))visual.classList.add("zoomed")});visual.addEventListener("mousemove",event=>{if(event.target.closest(".gallery-arrow")){visual.classList.remove("zoomed");return}const box=visual.getBoundingClientRect(),x=(event.clientX-box.left)/box.width*100,y=(event.clientY-box.top)/box.height*100;main.style.transformOrigin=`${x}% ${y}%`;visual.classList.add("zoomed")});visual.addEventListener("mouseleave",()=>{visual.classList.remove("zoomed");main.style.transformOrigin="center"})});</script>
+{% if room.cover_image_url %}
+<div class="room-lightbox" id="room-lightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh lớn phòng {{ room.number }}" hidden>
+  <div class="lightbox-topbar">
+    <span class="lightbox-counter" id="lightbox-counter">1 / {{ room_images|length|default:1 }}</span>
+    <div class="lightbox-controls">
+      <button type="button" class="lightbox-btn" id="lightbox-zoom-toggle" aria-label="Phóng to hoặc thu nhỏ ảnh"><i data-lucide="zoom-in"></i></button>
+      <button type="button" class="lightbox-btn" id="lightbox-close" aria-label="Đóng xem ảnh"><i data-lucide="x"></i></button>
+    </div>
+  </div>
+  <div class="lightbox-stage">
+    {% if room_images|length > 1 %}
+      <button type="button" class="lightbox-btn lightbox-nav prev" data-lightbox-direction="-1" aria-label="Ảnh trước"><i data-lucide="chevron-left"></i></button>
+    {% endif %}
+    <div class="lightbox-image-wrap" id="lightbox-image-wrap">
+      <img id="lightbox-image" src="{{ room.cover_image_url }}" alt="Ảnh phóng to phòng {{ room.number }}">
+    </div>
+    {% if room_images|length > 1 %}
+      <button type="button" class="lightbox-btn lightbox-nav next" data-lightbox-direction="1" aria-label="Ảnh tiếp theo"><i data-lucide="chevron-right"></i></button>
+    {% endif %}
+  </div>
+  <p class="lightbox-hint">Nhấn vào ảnh để phóng to / thu nhỏ · Dùng phím ← → để chuyển ảnh · Nhấn Esc để đóng</p>
+</div>
+{% endif %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const main = document.getElementById("room-main-image");
+  const visual = main?.closest(".detail-visual");
+  const thumbs = [...document.querySelectorAll(".room-gallery-thumb")];
+  const counter = document.getElementById("gallery-counter");
+  const lightbox = document.getElementById("room-lightbox");
+  const lightboxImg = document.getElementById("lightbox-image");
+  const lightboxWrap = document.getElementById("lightbox-image-wrap");
+  const lightboxCounter = document.getElementById("lightbox-counter");
+  const zoomBtn = document.getElementById("open-lightbox-btn");
+  const zoomToggle = document.getElementById("lightbox-zoom-toggle");
+  const closeBtn = document.getElementById("lightbox-close");
+  if (!main || !visual) return;
+
+  const sources = thumbs.length ? thumbs.map((item) => item.dataset.imageUrl) : [main.src];
+  let current = Math.max(0, thumbs.findIndex((item) => item.classList.contains("active")));
+  let zoomed = false;
+  let lastFocused = null;
+
+  function setZoom(nextZoom) {
+    zoomed = nextZoom;
+    if (!lightboxWrap || !lightboxImg) return;
+    lightboxWrap.classList.toggle("is-zoomed", zoomed);
+    if (!zoomed) lightboxImg.style.transformOrigin = "center center";
+    if (zoomToggle) {
+      zoomToggle.innerHTML = zoomed ? '<i data-lucide="zoom-out"></i>' : '<i data-lucide="zoom-in"></i>';
+      zoomToggle.setAttribute("aria-label", zoomed ? "Thu nhỏ ảnh" : "Phóng to ảnh");
+      if (window.lucide) lucide.createIcons({ attrs: { "stroke-width": 2 } });
+    }
+  }
+
+  function show(index) {
+    current = (index + sources.length) % sources.length;
+    const url = sources[current];
+    main.src = url;
+    if (lightboxImg) lightboxImg.src = url;
+    const label = `${current + 1} / ${sources.length}`;
+    if (counter) counter.textContent = label;
+    if (lightboxCounter) lightboxCounter.textContent = label;
+    thumbs.forEach((item, i) => {
+      const isActive = i === current;
+      item.classList.toggle("active", isActive);
+      if (isActive) item.setAttribute("aria-current", "true");
+      else item.removeAttribute("aria-current");
+    });
+    setZoom(false);
+  }
+
+  function openLightbox() {
+    if (!lightbox) return;
+    lastFocused = document.activeElement;
+    lightbox.hidden = false;
+    document.body.classList.add("room-lightbox-open");
+    show(current);
+    closeBtn?.focus();
+  }
+
+  function closeLightbox() {
+    if (!lightbox || lightbox.hidden) return;
+    setZoom(false);
+    lightbox.hidden = true;
+    document.body.classList.remove("room-lightbox-open");
+    if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
+  }
+
+  thumbs.forEach((button, index) => button.addEventListener("click", () => show(index)));
+  document.querySelectorAll("[data-gallery-direction]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      show(current + Number(button.dataset.galleryDirection));
+    });
+  });
+  document.querySelectorAll("[data-lightbox-direction]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      show(current + Number(button.dataset.lightboxDirection));
+    });
+  });
+
+  visual.addEventListener("click", (event) => {
+    if (event.target.closest(".gallery-arrow")) return;
+    openLightbox();
+  });
+  visual.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openLightbox();
+    }
+  });
+  zoomBtn?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openLightbox();
+  });
+
+  closeBtn?.addEventListener("click", closeLightbox);
+  zoomToggle?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setZoom(!zoomed);
+  });
+  lightboxWrap?.addEventListener("click", (event) => {
+    if (event.target === lightboxWrap) {
+      if (zoomed) setZoom(false);
+      else closeLightbox();
+      return;
+    }
+    if (event.target === lightboxImg) {
+      const box = lightboxImg.getBoundingClientRect();
+      if (!zoomed) {
+        const x = ((event.clientX - box.left) / box.width) * 100;
+        const y = ((event.clientY - box.top) / box.height) * 100;
+        lightboxImg.style.transformOrigin = `${x}% ${y}%`;
+      }
+      setZoom(!zoomed);
+    }
+  });
+  lightboxWrap?.addEventListener("mousemove", (event) => {
+    if (!zoomed || !lightboxImg) return;
+    const box = lightboxWrap.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((event.clientX - box.left) / box.width) * 100));
+    const y = Math.min(100, Math.max(0, ((event.clientY - box.top) / box.height) * 100));
+    lightboxImg.style.transformOrigin = `${x}% ${y}%`;
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (!lightbox || lightbox.hidden) return;
+    if (event.key === "Escape") closeLightbox();
+    else if (event.key === "ArrowLeft" && sources.length > 1) show(current - 1);
+    else if (event.key === "ArrowRight" && sources.length > 1) show(current + 1);
+  });
+
+  show(current);
+});
+</script>
 {% endblock %}
