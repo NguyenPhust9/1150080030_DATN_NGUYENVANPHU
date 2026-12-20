@@ -27,7 +27,7 @@ try {
     import("./room-tour-world.js?v=a104-window-2"),
     import("./walkthrough-avatar.js?v=a105-tour-1"),
     import("./walkthrough-motion.js?v=enclosed-entry-1"),
-    import("./building-tour-navigation.js?v=floor-picker-1"),
+    import("./building-tour-navigation.js?v=mini-building-1"),
   ]);
   const scene = new THREE.Scene();
   // Keep the courtyard and neighbouring skyline visible from upper floors.

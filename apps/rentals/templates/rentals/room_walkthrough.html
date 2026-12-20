@@ -8,7 +8,7 @@
   <title>Tham quan phòng {{ room.number }} · {{ room.building.name }}</title>
   <link rel="icon" href="{% static 'images/favicon.png' %}">
   <link rel="stylesheet" href="{% static 'css/room-walkthrough.css' %}?v=building-tour-1">
-  <link rel="stylesheet" href="{% static 'css/building-tour.css' %}?v=building-tour-1">
+  <link rel="stylesheet" href="{% static 'css/building-tour.css' %}?v=mini-building-1">
 </head>
 <body>
   {{ tour_config|json_script:"tour-config" }}
@@ -35,7 +35,7 @@
     <footer class="tour-footer">
       <div class="movement-guide"><div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Di chuyển</span><kbd class="space-key">Space</kbd><span>Nhảy</span></div><div><i data-lucide="mouse-pointer-2"></i> Kéo chuột để nhìn quanh <span class="guide-separator">·</span> <kbd>Q</kbd><kbd>E</kbd> Xoay <span class="guide-separator">·</span> <kbd>V</kbd> Đổi góc nhìn</div></div>
       <div class="tour-note" id="tour-model-note">Bố trí mô phỏng · Kích thước ước lượng</div>
-      <aside class="mini-map" aria-label="Sơ đồ vị trí nhân vật"><div><i data-lucide="map"></i><span id="mini-floor-label">Tầng {{ room.floor }}</span></div><svg viewBox="0 0 220 215" role="img" aria-label="Chấm cam thể hiện vị trí của bạn trong phòng"><g id="map-geometry"></g><g id="map-player"><circle r="9" class="map-player-glow"/><circle r="4.5" class="map-player-dot"/><path d="M -4 -9 L 0 -15 L 4 -9" class="map-heading"/></g></svg><button id="mini-map-open" type="button">Xem tòa nhà <i data-lucide="expand"></i></button></aside>
+      <aside class="mini-map" aria-label="Sơ đồ vị trí nhân vật và các tầng"><div><i data-lucide="map"></i><span id="mini-floor-label">Tầng {{ room.floor }}</span></div><svg viewBox="0 0 220 215" role="img" aria-label="Chấm cam thể hiện vị trí của bạn trong phòng"><g id="map-geometry"></g><g id="map-player"><circle r="9" class="map-player-glow"/><circle r="4.5" class="map-player-dot"/><path d="M -4 -9 L 0 -15 L 4 -9" class="map-heading"/></g></svg><section id="mini-building-floors" class="mini-building-floors" aria-label="Các tầng và phòng trong tòa nhà"></section><button id="mini-map-open" type="button">Xem tòa nhà <i data-lucide="expand"></i></button></aside>
     </footer>
     <div class="touch-controls" aria-label="Điều khiển di chuyển trên màn hình"><button type="button" data-move="KeyW" class="touch-up" aria-label="Tiến lên"><i data-lucide="chevron-up"></i></button><button type="button" data-move="KeyA" class="touch-left" aria-label="Sang trái"><i data-lucide="chevron-left"></i></button><button type="button" data-move="KeyS" class="touch-down" aria-label="Lùi lại"><i data-lucide="chevron-down"></i></button><button type="button" data-move="KeyD" class="touch-right" aria-label="Sang phải"><i data-lucide="chevron-right"></i></button></div>
     <button type="button" id="tour-jump" class="touch-jump" aria-label="Nhảy"><i data-lucide="arrow-up-from-line"></i><span>Nhảy</span></button>
@@ -45,6 +45,6 @@
   </main>
   <script src="{% static 'lucide.min.js' %}"></script>
   <script>lucide.createIcons();</script>
-  <script type="module" src="{% static 'js/room-walkthrough.js' %}?v=floor-picker-1"></script>
+  <script type="module" src="{% static 'js/room-walkthrough.js' %}?v=mini-building-1"></script>
 </body>
 </html>

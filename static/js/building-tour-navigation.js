@@ -12,6 +12,7 @@ export function createBuildingNavigation({ config, openDialog, onDestination, on
   const el = id => document.getElementById(id);
   const roomButtons = new Map();
   const floorRows = new Map();
+  const miniFloorRows = new Map();
   const floorButtons = new Map();
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
@@ -90,6 +91,20 @@ export function createBuildingNavigation({ config, openDialog, onDestination, on
     row.append(lift, roomList);
     el('building-elevation').append(row);
     floorRows.set(floor, row);
+    const miniRow = element('div', undefined, 'mini-building-floor');
+    miniRow.dataset.miniFloor = floor;
+    miniRow.setAttribute('aria-label', `Tầng ${floor}: ${rooms.map(room => room.number).join(', ')}`);
+    miniRow.append(element('strong', `T${floor}`));
+    const miniRooms = element('div', undefined, 'mini-building-rooms');
+    for (const room of [...rooms].reverse()) {
+      const miniRoom = element('span', room.number, 'mini-building-room');
+      miniRoom.title = `Phòng ${room.number}`;
+      miniRoom.dataset.miniRoom = room.number;
+      miniRooms.append(miniRoom);
+    }
+    miniRow.append(miniRooms);
+    el('mini-building-floors').append(miniRow);
+    miniFloorRows.set(floor, miniRow);
     const floorButton = element('button');
     floorButton.type = 'button';
     floorButton.dataset.elevatorFloor = floor;
@@ -138,6 +153,7 @@ export function createBuildingNavigation({ config, openDialog, onDestination, on
     el('tour-elevator').hidden = false;
     el('tour-elevator').querySelector('span').textContent = `Tầng ${state.floor}/${floors.length} · Chọn tầng`;
     floorRows.forEach((row, floor) => row.classList.toggle('is-current', floor === state.floor));
+    miniFloorRows.forEach((row, floor) => row.classList.toggle('is-current', floor === state.floor));
     roomButtons.forEach((button, number) => button.classList.toggle('is-here', number === state.room && state.inside));
     floorButtons.forEach((button, floor) => {
       button.disabled = floor === state.floor;
