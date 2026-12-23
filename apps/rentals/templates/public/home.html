@@ -13,13 +13,13 @@
     {% if hero_room %}
     <a class="home-room-preview" href="{% url 'public-room-detail' hero_room.id %}" aria-label="Xem phòng nổi bật {{ hero_room.number }} tại {{ hero_room.building.name }}">
       <div class="home-preview-image"><span class="home-featured-badge"><i data-lucide="flame" aria-hidden="true"></i> HOT</span><img src="{{ hero_room.cover_image_url }}" alt="Ảnh phòng {{ hero_room.number }} tại {{ hero_room.building.name }}" width="720" height="440" fetchpriority="high"></div>
-      <div class="home-preview-caption"><span class="home-room-number">{{ hero_room.number }}</span><span><strong>{{ hero_room.building.name }}</strong><small>{{ hero_room.monthly_rent|vnd }} đ/tháng</small></span><i data-lucide="arrow-up-right"></i></div>
+      <div class="home-preview-caption"><span class="home-room-number">{{ hero_room.number }}</span><span><strong>{{ hero_room.building.name }}</strong><small>{{ hero_room.monthly_rent|vnd }} đ/tháng</small></span></div>
     </a>
     {% else %}
     <div class="home-room-summary">
       <i data-lucide="building-2"></i><h2>Các phòng đang cho thuê</h2>
       <p>{{ available_count }} phòng tại {{ building_count }} tòa nhà</p>
-      {% for room in featured_rooms|slice:':3' %}<a href="{% url 'public-room-detail' room.id %}"><span>Phòng {{ room.number }}<small>{{ room.building.name }}</small></span><span>{{ room.monthly_rent|vnd }} đ/tháng <i data-lucide="arrow-up-right"></i></span></a>{% empty %}<p>Thông tin phòng sẽ xuất hiện tại đây khi có phòng trống.</p>{% endfor %}
+      {% for room in featured_rooms|slice:':3' %}<a href="{% url 'public-room-detail' room.id %}"><span>Phòng {{ room.number }}<small>{{ room.building.name }}</small></span><span>{{ room.monthly_rent|vnd }} đ/tháng</span></a>{% empty %}<p>Thông tin phòng sẽ xuất hiện tại đây khi có phòng trống.</p>{% endfor %}
     </div>
     {% endif %}
     <form class="guest-search" action="{% url 'public-rooms' %}" role="search" aria-label="Tìm phòng trọ">
@@ -66,7 +66,7 @@
       <header>
         <div class="home-building-marker" aria-hidden="true">{% if forloop.counter < 10 %}0{% endif %}{{ forloop.counter }}</div>
         <div class="building-info"><h3>{{ group.building.name }} {% if forloop.first %}<span>Tòa nhà nổi bật</span>{% endif %}</h3><p><i data-lucide="map-pin"></i> {{ group.building.address }}</p><div><span><i data-lucide="building-2"></i> {{ group.floor_count }} tầng</span><span><i data-lucide="bed-double"></i> {{ group.available_count }} phòng trống</span><span><i data-lucide="map-pin"></i> Gần chợ, trường học, trung tâm</span></div></div>
-        <a class="view-building" href="{% url 'public-rooms' %}?q={{ group.building.name|urlencode }}">Xem tất cả {{ group.available_count }} phòng <i data-lucide="arrow-right"></i></a>
+        <a class="view-building" href="{% url 'public-rooms' %}?q={{ group.building.name|urlencode }}">Xem tất cả {{ group.available_count }} phòng</a>
       </header>
       <div class="room-carousel" data-room-carousel>
         <div class="compact-room-grid" id="building-rooms-{{ group.building.id }}" tabindex="0" role="region" aria-label="Các phòng của {{ group.building.name }}">
@@ -80,7 +80,7 @@
         </div>
       </div>
     </article>
-    {% empty %}<div class="empty-state"><i data-lucide="house"></i><h3>Chưa có phòng trống</h3><p>Thông tin phòng sẽ được cập nhật tại đây.</p><a href="{% url 'public-contact' %}">Liên hệ hỗ trợ <i data-lucide="arrow-right"></i></a></div>{% endfor %}
+    {% empty %}<div class="empty-state"><i data-lucide="house"></i><h3>Chưa có phòng trống</h3><p>Thông tin phòng sẽ được cập nhật tại đây.</p><a href="{% url 'public-contact' %}">Liên hệ hỗ trợ</a></div>{% endfor %}
   </div>
 </section>
 <script src="{% static 'js/room-carousel.js' %}" defer></script>

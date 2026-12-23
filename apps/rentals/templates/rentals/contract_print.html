@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hợp đồng {{ contract.code }}</title>
+<style>
+  @page { size: A4; margin: 20mm 20mm 20mm 30mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9ecef; color: #000; font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.5; }
+  .toolbar { position: sticky; top: 0; display: flex; gap: 8px; justify-content: center; padding: 12px; background: #fff; border-bottom: 1px solid #dee2e6; font-family: system-ui, sans-serif; font-size: 14px; }
+  .toolbar button, .toolbar a { padding: 8px 16px; border: 1px solid #ced4da; border-radius: 6px; background: #fff; color: #212529; text-decoration: none; cursor: pointer; font: inherit; }
+  .toolbar .primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .sheet { width: 210mm; min-height: 297mm; margin: 16px auto; padding: 20mm 20mm 20mm 30mm; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+  p { margin: 0 0 4pt; }
+  .center { text-align: center; }
+  .national { font-weight: bold; margin: 0; }
+  .motto { font-weight: bold; margin-bottom: 18pt; }
+  .motto span { border-bottom: 1px solid #000; padding-bottom: 2px; }
+  .title { font-weight: bold; font-size: 16pt; margin: 0 0 2pt; }
+  .subtitle { font-style: italic; margin-bottom: 14pt; }
+  .heading { font-weight: bold; margin: 10pt 0 6pt; }
+  .strong { font-weight: bold; margin-top: 4pt; }
+  .bullet { padding-left: 0.6cm; }
+  .preformatted { white-space: pre-wrap; margin: 0; font-family: inherit; }
+  .signatures { display: grid; grid-template-columns: 1fr 1fr; margin-top: 24pt; text-align: center; page-break-inside: avoid; }
+  .signatures em { display: block; }
+  .signatures .name { margin-top: 70pt; font-weight: bold; }
+  .footer { margin-top: 24pt; font-size: 10pt; font-style: italic; }
+  @media print {
+    body { background: #fff; }
+    .toolbar { display: none; }
+    .sheet { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <button class="primary" type="button" onclick="window.print()">In hợp đồng</button>
+  <a href="{% url 'contract-download' contract.id %}">Tải file Word</a>
+  <a href="{% url 'contract-detail' contract.id %}">Quay lại</a>
+</div>
+<main class="sheet">
+{% for kind, content in blocks %}
+  {% if kind == "national" %}<p class="center national">{{ content }}</p>
+  {% elif kind == "motto" %}<p class="center motto"><span>{{ content }}</span></p>
+  {% elif kind == "title" %}<p class="center title">{{ content }}</p>
+  {% elif kind == "subtitle" %}<p class="center subtitle">{{ content }}</p>
+  {% elif kind == "heading" %}<p class="heading">{{ content }}</p>
+  {% elif kind == "strong" %}<p class="strong">{{ content }}</p>
+  {% elif kind == "bullet" %}<p class="bullet">- {{ content }}</p>
+  {% elif kind == "preformatted" %}<pre class="preformatted">{{ content }}</pre>
+  {% elif kind == "signatures" %}
+  <div class="signatures">
+    <div><strong>ĐẠI DIỆN BÊN A</strong><em>(Ký và ghi rõ họ tên)</em><div class="name">{{ content.0 }}</div></div>
+    <div><strong>ĐẠI DIỆN BÊN B</strong><em>(Ký và ghi rõ họ tên)</em><div class="name">{{ content.1 }}</div></div>
+  </div>
+  {% elif kind == "footer" %}<p class="footer">{{ content }}</p>
+  {% else %}<p>{{ content }}</p>
+  {% endif %}
+{% endfor %}
+</main>
+<script>
+  if (new URLSearchParams(location.search).has("auto")) window.addEventListener("load", () => window.print());
+</script>
+</body>
+</html>

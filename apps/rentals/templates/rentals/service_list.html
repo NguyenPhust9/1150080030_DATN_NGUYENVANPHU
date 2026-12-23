@@ -49,7 +49,7 @@
           <td>
             <div style="display:flex;gap:6px;">
               <a class="btn compact" href="{% url 'service-update' x.id %}">Sửa</a>
-              <form method="post" action="{% url 'service-delete' x.id %}" onsubmit="return confirm('Bạn có chắc chắn muốn xóa/ngừng dịch vụ {{ x.name }}?');" style="display:inline;">
+              <form method="post" action="{% url 'service-delete' x.id %}" data-confirm="Bạn có chắc chắn muốn xóa/ngừng dịch vụ {{ x.name }}?" data-confirm-danger style="display:inline;">
                 {% csrf_token %}
                 <button class="btn compact" type="submit" style="color:var(--red);">Xóa</button>
               </form>
@@ -65,9 +65,9 @@
 </section>
 {% if page_obj.has_other_pages %}
 <nav class="pagination" aria-label="Phân trang dịch vụ">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&unit={{ unit }}&status={{ status }}">← Trước</a>{% else %}<span class="disabled">← Trước</span>{% endif %}
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&unit={{ unit }}&status={{ status }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
   {% for page_number in paginator.page_range %}{% if page_number == page_obj.number %}<span class="current">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}&q={{ q|urlencode }}&unit={{ unit }}&status={{ status }}">{{ page_number }}</a>{% endif %}{% endfor %}
-  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&unit={{ unit }}&status={{ status }}">Sau →</a>{% else %}<span class="disabled">Sau →</span>{% endif %}
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&unit={{ unit }}&status={{ status }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

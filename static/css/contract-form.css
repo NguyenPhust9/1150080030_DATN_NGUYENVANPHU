@@ -1,0 +1,55 @@
+.contract-create { --cf-line: var(--admin-line, #e5e7eb); --cf-soft: var(--admin-soft, #f3f4f6); --cf-accent: var(--admin-accent, #2563eb); --cf-muted: var(--admin-muted, #6b7280); padding: 24px; }
+.contract-create-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+.contract-create-head h2 { margin: 0 0 4px; font-size: 20px; }
+.contract-create-head p { margin: 0; }
+.contract-create h3 { font-size: 16px; font-weight: 600; margin: 0; }
+
+.cf-errors { border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; border-radius: 8px; padding: 10px 14px; margin: 0 0 16px; }
+.cf-errors p { margin: 2px 0; }
+
+.cf-grid { display: grid; gap: 16px; margin-bottom: 18px; }
+.cf-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cf-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cf-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cf-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cf-field > label { font-size: 14px; font-weight: 500; }
+.cf-field select:disabled { background: var(--cf-soft); cursor: not-allowed; }
+.cf-block { margin-bottom: 18px; }
+.cf-muted { font-size: 12px; color: var(--cf-muted); }
+.cf-money { font-size: 12px; color: #047857; min-height: 16px; }
+
+.cf-tenant-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; border: 1px solid var(--cf-line); border-radius: 8px; padding: 8px; }
+.cf-tenant { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.cf-tenant:hover { background: var(--cf-soft); }
+.cf-tenant.is-checked { background: #eff6ff; color: var(--cf-accent); }
+.cf-tenant input { margin: 0; width: 16px; height: 16px; flex: none; }
+.cf-tenant[hidden] { display: none; }
+
+.cf-quick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--cf-muted); }
+.cf-quick .btn.compact { padding: 3px 10px; font-size: 12px; min-height: 0; }
+
+.cf-section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.cf-add-service { display: flex; gap: 8px; }
+.cf-add-service select { min-width: 220px; }
+.cf-table-wrap { border: 1px solid var(--cf-line); border-radius: 8px; overflow-x: auto; margin-bottom: 6px; }
+.cf-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cf-table th { background: var(--cf-soft); text-align: left; font-weight: 500; padding: 10px 12px; white-space: nowrap; }
+.cf-table td { padding: 8px 12px; border-top: 1px solid var(--cf-line); vertical-align: middle; }
+.cf-table td input.form-control { width: 140px; text-align: right; padding: 6px 8px; }
+.cf-table td input.cf-qty { width: 80px; }
+.cf-table .cf-remove { border: 0; background: transparent; color: #dc2626; cursor: pointer; padding: 4px; font-size: 13px; }
+.cf-table .cf-fixed { font-size: 12px; color: var(--cf-muted); }
+.cf-empty { margin: 0; padding: 12px; text-align: center; }
+.cf-empty[hidden] { display: none; }
+
+.cf-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--cf-line); }
+
+@media (max-width: 900px) {
+  .cf-grid.three, .cf-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .contract-create { padding: 16px; }
+  .cf-grid.two, .cf-grid.three, .cf-grid.four { grid-template-columns: 1fr; }
+  .cf-add-service { width: 100%; }
+  .cf-add-service select { min-width: 0; flex: 1; }
+}

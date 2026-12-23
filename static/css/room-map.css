@@ -9,7 +9,7 @@
 .map-control:hover{border-color:#ea580c;color:#c2410c}
 .map-control select{border:0;padding:0;min-width:150px;outline:0;background:transparent;color:#292524;cursor:pointer}
 .map-control svg{width:19px;color:#ea580c}
-.map-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:20px}
+.map-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:15px;margin-bottom:20px}
 .map-stat{min-height:130px;border:2px solid;border-radius:16px;padding:20px;display:flex;justify-content:space-between;box-shadow:0 4px 14px rgba(217,119,6,0.06);transition:transform .18s ease}
 .map-stat:hover{transform:translateY(-2px)}
 .map-stat div{display:grid}
@@ -72,3 +72,10 @@
 @media(max-width:1050px){.map-heading{align-items:flex-start}.map-stats{grid-template-columns:repeat(2,1fr)}.building-map>header{align-items:flex-start}.building-badges{justify-content:flex-end}}
 @media(max-width:720px){.map-heading,.building-map>header{display:grid}.map-filters{display:grid}.map-control{width:100%}.map-stats{grid-template-columns:1fr 1fr}.map-stat{min-height:115px}.amenity-summary{grid-template-columns:auto 1fr}.amenity-summary .without-air{grid-column:1/-1;border-left:0;border-top:1px solid #fed7aa;padding:14px 0 0}.floor-row{grid-template-columns:55px 1fr}.floor-rooms{padding:12px;gap:9px}.map-room{width:85px;height:87px}.building-badges{justify-content:flex-start}}
 @media(max-width:460px){.map-stats{grid-template-columns:1fr}.map-room{width:78px}.map-title h1{font-size:22px}}
+
+/* Phòng đang dọn dẹp sau khi khách trả phòng */
+.map-stat.cleaning{background:#ecfeff;border-color:#a5f3fc;color:#0e7490}
+.building-badges .cleaning{background:#ecfeff;color:#0e7490;border:1px solid #a5f3fc}
+.map-room.cleaning{background:#ecfeff;border-color:#a5f3fc;color:#0e7490}
+.dot.cleaning{background:#06b6d4}
+.map-room .turnover-note{font-size:10px;font-weight:600;opacity:.85}

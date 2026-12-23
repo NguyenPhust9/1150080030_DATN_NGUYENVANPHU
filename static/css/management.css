@@ -103,6 +103,7 @@ body{background:radial-gradient(circle at 65% 0,#fef3c7 0,transparent 34%),var(-
 .badge-room-available{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
 .badge-room-occupied{background:#ffedd5;color:#9a3412;border:1px solid #fed7aa}
 .badge-room-reserved{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+.badge-room-cleaning{background:#ecfeff;color:#0e7490;border:1px solid #a5f3fc}
 .badge-room-maintenance{background:#fff1f2;color:#be123c;border:1px solid #fecdd3}
 .badge-room-inactive{background:#f5f5f4;color:#57534e;border:1px solid #d6d3d1}
 

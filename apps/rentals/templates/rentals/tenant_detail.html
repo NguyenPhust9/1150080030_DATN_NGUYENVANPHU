@@ -3,10 +3,10 @@
 {% block content %}
 <div class="page-actions" style="flex-wrap:wrap;gap:10px;">
   <div style="display:flex;gap:8px;align-items:center;">
-    <a class="btn" href="{% url 'tenants' %}">← Danh sách khách thuê</a>
+    <a class="btn" href="{% url 'tenants' %}">Danh sách khách thuê</a>
     <a class="btn primary" href="{% url 'tenant-update' tenant.id %}">Chỉnh sửa thông tin</a>
   </div>
-  <form method="post" action="{% url 'tenant-toggle-active' tenant.id %}" onsubmit="return confirm('Bạn có chắc chắn muốn {% if tenant.is_active %}ngừng kích hoạt{% else %}kích hoạt lại{% endif %} khách thuê này?');">
+  <form method="post" action="{% url 'tenant-toggle-active' tenant.id %}" data-confirm="Bạn có chắc chắn muốn {% if tenant.is_active %}ngừng kích hoạt{% else %}kích hoạt lại{% endif %} khách thuê này?" data-confirm-danger>
     {% csrf_token %}
     <button class="btn" type="submit" style="{% if tenant.is_active %}color:var(--red);border-color:var(--red);{% else %}color:var(--green);border-color:var(--green);{% endif %}">
       {% if tenant.is_active %}Ngừng kích hoạt{% else %}Kích hoạt lại{% endif %}

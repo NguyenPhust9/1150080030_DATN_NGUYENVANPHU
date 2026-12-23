@@ -69,6 +69,8 @@
               <summary aria-label="Thao tác hợp đồng {{ x.code }}"><i data-lucide="ellipsis-vertical" aria-hidden="true"></i></summary>
               <div class="contract-menu-items">
                 <a href="{% url 'contract-detail' x.id %}"><i data-lucide="file-text" aria-hidden="true"></i>Xem chi tiết</a>
+                <a href="{% url 'contract-print' x.id %}?auto=1" target="_blank" rel="noopener"><i data-lucide="printer" aria-hidden="true"></i>In hợp đồng</a>
+                <a href="{% url 'contract-download' x.id %}"><i data-lucide="download" aria-hidden="true"></i>Tải hợp đồng</a>
                 <a href="{% url 'tenant-detail' x.representative.id %}"><i data-lucide="user-round" aria-hidden="true"></i>Hồ sơ khách thuê</a>
                 {% if x.status == 'draft' %}<a href="{% url 'contract-update' x.id %}"><i data-lucide="pencil" aria-hidden="true"></i>Sửa hợp đồng</a>{% endif %}
               </div>
@@ -91,7 +93,7 @@
           </div>
           <div class="contract-dates"><i data-lucide="calendar-range" aria-hidden="true"></i><span><span class="contract-sr-only">Thời hạn: </span>{{ x.start_date|date:"d/m/Y" }} – {{ x.end_date|date:"d/m/Y" }}</span></div>
           <div class="contract-rent"><span>Giá thuê / tháng</span><strong>{{ x.monthly_rent|vnd }} đ</strong></div>
-          <a class="contract-detail-link" href="{% url 'contract-detail' x.id %}"><i data-lucide="file-text" aria-hidden="true"></i>Xem đầy đủ thông tin<i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+          <a class="contract-detail-link" href="{% url 'contract-detail' x.id %}"><i data-lucide="file-text" aria-hidden="true"></i>Xem đầy đủ thông tin</a>
         </article>
         {% empty %}
         <div class="contract-empty">
@@ -106,9 +108,9 @@
   </section>
   {% if page_obj.has_other_pages %}
   <nav class="pagination" aria-label="Phân trang hợp đồng">
-    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ selected_building|urlencode }}&status={{ status|urlencode }}">← Trước</a>{% else %}<span class="disabled">← Trước</span>{% endif %}
+    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ selected_building|urlencode }}&status={{ status|urlencode }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
     {% for page_number in paginator.page_range %}{% if page_number == page_obj.number %}<span class="current" aria-current="page">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}&q={{ q|urlencode }}&building={{ selected_building|urlencode }}&status={{ status|urlencode }}">{{ page_number }}</a>{% endif %}{% endfor %}
-    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building|urlencode }}&status={{ status|urlencode }}">Sau →</a>{% else %}<span class="disabled">Sau →</span>{% endif %}
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building|urlencode }}&status={{ status|urlencode }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
   </nav>
   {% endif %}
 </div>

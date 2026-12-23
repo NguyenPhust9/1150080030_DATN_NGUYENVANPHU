@@ -3,14 +3,14 @@
 {% block content %}
 <div class="page-actions" style="flex-wrap:wrap;gap:10px;">
   <div style="display:flex;gap:8px;align-items:center;">
-    <a class="btn" href="{% url 'invoices' %}">← Danh sách hóa đơn</a>
+    <a class="btn" href="{% url 'invoices' %}">Danh sách hóa đơn</a>
     {% if invoice.status == 'draft' %}
     <a class="btn" href="{% url 'invoice-update' invoice.id %}">Sửa hóa đơn nháp</a>
     {% endif %}
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
     {% if invoice.status == 'draft' %}
-    <form method="post" action="{% url 'invoice-issue' invoice.id %}" onsubmit="return confirm('Xác nhận phát hành hóa đơn {{ invoice.code }} và gửi thông báo cho khách thuê?');">
+    <form method="post" action="{% url 'invoice-issue' invoice.id %}" data-confirm="Xác nhận phát hành hóa đơn {{ invoice.code }} và gửi thông báo cho khách thuê?">
       {% csrf_token %}
       <button class="btn primary" type="submit">Phát hành hóa đơn</button>
     </form>
@@ -65,7 +65,7 @@
     {% if invoice.status != 'cancelled' and invoice.paid_amount == 0 %}
     <h2>Hủy hóa đơn</h2>
     <p class="muted" style="margin-top:0;">Chỉ hủy được hóa đơn chưa phát sinh giao dịch thanh toán hợp lệ. Vui lòng nhập rõ lý do hủy.</p>
-    <form method="post" action="{% url 'invoice-cancel' invoice.id %}" onsubmit="return confirm('Bạn có chắc chắn muốn hủy hóa đơn {{ invoice.code }}?');">
+    <form method="post" action="{% url 'invoice-cancel' invoice.id %}" data-confirm="Bạn có chắc chắn muốn hủy hóa đơn {{ invoice.code }}?" data-confirm-danger data-confirm-ok="Hủy hóa đơn">
       {% csrf_token %}
       {{ cancel_form.as_p }}
       <div class="actions">
@@ -105,7 +105,7 @@
           <td><strong>{{ item.amount|vnd }} đ</strong></td>
           {% if invoice.status == 'draft' %}
           <td>
-            <form method="post" action="{% url 'invoice-item-remove' invoice.id item.id %}" onsubmit="return confirm('Xóa khoản thu {{ item.description }}?');" style="display:inline;">
+            <form method="post" action="{% url 'invoice-item-remove' invoice.id item.id %}" data-confirm="Xóa khoản thu {{ item.description }}?" data-confirm-danger style="display:inline;">
               {% csrf_token %}
               <button class="btn compact" type="submit" style="color:var(--red);">Xóa</button>
             </form>
@@ -179,7 +179,7 @@
           </td>
           <td>
             {% if not p.is_void %}
-            <form method="post" action="{% url 'payment-void' p.id %}" onsubmit="return confirm('Xác nhận hủy giao dịch thanh toán {{ p.amount|vnd }} đ? Hệ thống sẽ tính lại công nợ hóa đơn.');" style="display:inline;">
+            <form method="post" action="{% url 'payment-void' p.id %}" data-confirm="Xác nhận hủy giao dịch thanh toán {{ p.amount|vnd }} đ? Hệ thống sẽ tính lại công nợ hóa đơn." data-confirm-danger style="display:inline;">
               {% csrf_token %}
               <input type="hidden" name="reason" value="Hủy giao dịch sai sót">
               <button class="btn compact" type="submit" style="color:var(--red);">Hủy giao dịch</button>

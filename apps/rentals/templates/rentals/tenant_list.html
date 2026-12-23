@@ -60,9 +60,9 @@
 </section>
 {% if page_obj.has_other_pages %}
 <nav class="pagination" aria-label="Phân trang khách thuê">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&status={{ status }}">← Trước</a>{% else %}<span class="disabled">← Trước</span>{% endif %}
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&status={{ status }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
   {% for page_number in paginator.page_range %}{% if page_number == page_obj.number %}<span class="current">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}&q={{ q|urlencode }}&status={{ status }}">{{ page_number }}</a>{% endif %}{% endfor %}
-  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&status={{ status }}">Sau →</a>{% else %}<span class="disabled">Sau →</span>{% endif %}
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&status={{ status }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

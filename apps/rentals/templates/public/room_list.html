@@ -1,6 +1,6 @@
 {% extends "public/base.html" %}
 {% block title %}Danh sách phòng cho thuê{% endblock %}
-{% block content %}<section class="public-section"><div class="section-heading"><div><span class="eyebrow">PHÒNG CHO THUÊ</span><h1>Tìm phòng phù hợp</h1></div><a href="{% url 'public-home' %}#gioi-thieu">← Quay lại bộ lọc</a></div>
+{% block content %}<section class="public-section"><div class="section-heading"><div><span class="eyebrow">PHÒNG CHO THUÊ</span><h1>Tìm phòng phù hợp</h1></div><a href="{% url 'public-home' %}#gioi-thieu">Quay lại bộ lọc</a></div>
 <form class="public-filter" method="get">
   <input name="q" value="{{ q }}" placeholder="Khu vực, tòa nhà, số phòng">
   <select name="building"><option value="">Tất cả tòa nhà</option>{% for building in buildings %}<option value="{{ building.name }}" {% if building.name in selected_buildings %}selected{% endif %}>{{ building.name }}</option>{% endfor %}</select>
@@ -12,8 +12,8 @@
 {% if district or selected_buildings or selected_amenities or min_price or max_price %}<div class="active-filters"><strong>Đang lọc:</strong>{% if district %}<span>{{ district }}</span>{% endif %}{% for name in selected_buildings %}<span>{{ name }}</span>{% endfor %}{% for name in selected_amenities %}<span>{{ name }}</span>{% endfor %}{% if max_price %}<span>Tối đa {{ max_price }} đ</span>{% endif %}<a href="{% url 'public-rooms' %}">Xóa bộ lọc</a></div>{% endif %}
 <p class="result-count">Tìm thấy <strong>{{ page_obj.paginator.count }}</strong> phòng còn trống{% if page_obj.paginator.count %} · Đang xem {{ page_obj.start_index }}–{{ page_obj.end_index }}{% endif %}</p><div class="room-grid">{% for room in rooms %}{% include 'public/room_card.html' %}{% empty %}<div class="empty-state">Không tìm thấy phòng phù hợp. Hãy thử thay đổi điều kiện tìm kiếm.</div>{% endfor %}</div>
 {% if page_obj.has_other_pages %}<nav class="pagination" aria-label="Phân trang phòng cho thuê">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if page_query %}&amp;{{ page_query }}{% endif %}" aria-label="Trang trước">← Trước</a>{% else %}<span class="disabled">← Trước</span>{% endif %}
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if page_query %}&amp;{{ page_query }}{% endif %}" aria-label="Trang trước">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
   {% for page_number in page_obj.paginator.page_range %}{% if page_number == page_obj.number %}<span class="current" aria-current="page">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}{% if page_query %}&amp;{{ page_query }}{% endif %}">{{ page_number }}</a>{% endif %}{% endfor %}
-  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if page_query %}&amp;{{ page_query }}{% endif %}" aria-label="Trang sau">Sau →</a>{% else %}<span class="disabled">Sau →</span>{% endif %}
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if page_query %}&amp;{{ page_query }}{% endif %}" aria-label="Trang sau">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
 </nav>{% endif %}
 </section>{% endblock %}

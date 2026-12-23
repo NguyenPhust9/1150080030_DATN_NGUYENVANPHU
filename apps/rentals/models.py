@@ -28,6 +28,11 @@ class Building(UUIDTimeStampedModel):
         verbose_name="nhân viên phụ trách",
     )
     description = models.TextField("mô tả", blank=True)
+    cleaning_days = models.PositiveSmallIntegerField(
+        "số ngày dọn phòng",
+        default=2,
+        help_text="Số ngày để dọn dẹp, trả phòng về như ban đầu sau khi khách trả phòng, trước khi khách mới vào.",
+    )
     is_active = models.BooleanField("đang hoạt động", default=True)
 
     class Meta:
@@ -57,6 +62,7 @@ class Room(UUIDTimeStampedModel):
         AVAILABLE = "available", "Còn trống"
         RESERVED = "reserved", "Đã đặt"
         OCCUPIED = "occupied", "Đang thuê"
+        CLEANING = "cleaning", "Đang dọn dẹp"
         MAINTENANCE = "maintenance", "Bảo trì"
         INACTIVE = "inactive", "Ngừng sử dụng"
 
@@ -222,6 +228,16 @@ class Contract(UUIDTimeStampedModel):
     billing_day = models.PositiveSmallIntegerField("ngày lập hóa đơn", default=1)
     due_day = models.PositiveSmallIntegerField("hạn thanh toán", default=5)
     status = models.CharField("trạng thái", max_length=20, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    move_out_date = models.DateField("ngày trả phòng thực tế", null=True, blank=True)
+    initial_electricity = models.DecimalField(
+        "chỉ số điện ban đầu", max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text="Chỉ số đồng hồ điện khi khách nhận phòng.",
+    )
+    initial_water = models.DecimalField(
+        "chỉ số nước ban đầu", max_digits=14, decimal_places=2, null=True, blank=True,
+        help_text="Chỉ số đồng hồ nước khi khách nhận phòng.",
+    )
+    terms = models.TextField("điều khoản hợp đồng", blank=True)
     notes = models.TextField("ghi chú", blank=True)
 
     class Meta:
@@ -241,14 +257,68 @@ class Contract(UUIDTimeStampedModel):
         if self.start_date and self.end_date and self.start_date > self.end_date:
             raise ValidationError({"end_date": "Ngày kết thúc phải sau ngày bắt đầu."})
         if self.room_id and self.start_date and self.end_date and self.status == self.Status.ACTIVE:
-            overlap = Contract.objects.filter(
-                room_id=self.room_id,
-                status=self.Status.ACTIVE,
-                start_date__lte=self.end_date,
-                end_date__gte=self.start_date,
-            ).exclude(pk=self.pk)
-            if overlap.exists():
-                raise ValidationError({"room": "Phòng đã có hợp đồng hiệu lực trong khoảng thời gian này."})
+            message = self.room_conflict_message()
+            if message:
+                raise ValidationError({"room": message})
+
+    @property
+    def effective_end_date(self):
+        """Ngày khách thực sự rời phòng: ngày trả phòng nếu đã trả sớm, ngược lại là ngày kết thúc."""
+        return self.move_out_date or self.end_date
+
+    def occupied_days(self, period_start, period_end):
+        """Số ngày hợp đồng chiếm phòng trong khoảng [period_start, period_end]."""
+        start = max(self.start_date, period_start)
+        end = min(self.effective_end_date, period_end)
+        return max((end - start).days + 1, 0)
+
+    def room_conflict_message(self):
+        """Kiểm tra trùng lịch với hợp đồng khác của phòng, có tính cả số ngày dọn phòng.
+
+        Khách trả phòng ngày D thì phòng được dọn từ D đến D + số ngày dọn; khách mới vào
+        sớm nhất ngày D + số ngày dọn + 1.
+        """
+        from datetime import timedelta
+
+        cleaning = timedelta(days=self.room.building.cleaning_days)
+        my_end = self.effective_end_date
+        others = (
+            Contract.objects.filter(room_id=self.room_id)
+            .filter(
+                Q(status=self.Status.ACTIVE)
+                | Q(status__in=(self.Status.TERMINATED, self.Status.EXPIRED), move_out_date__isnull=False)
+            )
+            .exclude(pk=self.pk)
+            .filter(start_date__lte=my_end + cleaning)
+            .order_by("start_date")
+        )
+        for other in others:
+            other_end = other.effective_end_date
+            if other_end + cleaning < self.start_date:
+                continue
+            if other.start_date <= self.start_date:
+                earliest = other_end + cleaning + timedelta(days=1)
+                days = cleaning.days
+                return (
+                    f"Phòng còn hợp đồng {other.code} đến {other_end:%d/%m/%Y}"
+                    + (f" và cần {days} ngày dọn phòng" if days else "")
+                    + f". Ngày bắt đầu sớm nhất là {earliest:%d/%m/%Y}."
+                )
+            return (
+                f"Phòng đã có hợp đồng {other.code} bắt đầu từ {other.start_date:%d/%m/%Y}. "
+                f"Hợp đồng này phải kết thúc trước {other.start_date - cleaning:%d/%m/%Y}"
+                + (f" để còn {cleaning.days} ngày dọn phòng." if cleaning.days else ".")
+            )
+        return ""
+
+    @classmethod
+    def next_code(cls):
+        """Mã ngắn kế tiếp dạng HD001, HD002… (tối thiểu 3 chữ số)."""
+        numbers = [
+            int(code[2:])
+            for code in cls.objects.filter(code__regex=r"^HD[0-9]+$").values_list("code", flat=True)
+        ]
+        return f"HD{max(numbers, default=0) + 1:03d}"
 
     def __str__(self):
         return self.code
@@ -306,6 +376,15 @@ class MeterReading(UUIDTimeStampedModel):
         WATER = "water", "Nước"
 
     room = models.ForeignKey(Room, on_delete=models.PROTECT, related_name="meter_readings", verbose_name="phòng")
+    contract = models.ForeignKey(
+        Contract,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="meter_readings",
+        verbose_name="hợp đồng",
+        help_text="Trong tháng đổi khách, mỗi hợp đồng có chỉ số riêng.",
+    )
     meter_type = models.CharField("loại đồng hồ", max_length=20, choices=MeterType.choices)
     period = models.DateField("kỳ ghi chỉ số", help_text="Dùng ngày đầu tiên của tháng")
     previous_value = models.DecimalField("chỉ số đầu", max_digits=14, decimal_places=2)
@@ -316,7 +395,16 @@ class MeterReading(UUIDTimeStampedModel):
     class Meta:
         ordering = ("-period", "room")
         constraints = [
-            models.UniqueConstraint(fields=("room", "meter_type", "period"), name="unique_meter_reading_per_period"),
+            models.UniqueConstraint(
+                fields=("room", "meter_type", "period"),
+                condition=Q(contract__isnull=True),
+                name="unique_meter_reading_per_period",
+            ),
+            models.UniqueConstraint(
+                fields=("contract", "meter_type", "period"),
+                condition=Q(contract__isnull=False),
+                name="unique_contract_meter_reading_per_period",
+            ),
             models.CheckConstraint(condition=Q(previous_value__gte=0), name="meter_previous_non_negative"),
             models.CheckConstraint(condition=Q(current_value__gte=models.F("previous_value")), name="meter_current_gte_previous"),
         ]
@@ -367,6 +455,17 @@ class Invoice(UUIDTimeStampedModel):
     @property
     def balance(self):
         return max(self.total_amount - self.paid_amount, Decimal("0"))
+
+    @classmethod
+    def next_code(cls, day=None):
+        """Mã hóa đơn kế tiếp: HD + ngày tạo (YYYYMMDD) + số thứ tự trong ngày, ví dụ HD20261223001."""
+        day = day or timezone.localdate()
+        prefix = f"HD{day:%Y%m%d}"
+        numbers = [
+            int(code[len(prefix):])
+            for code in cls.objects.filter(code__regex=rf"^{prefix}[0-9]{{3,}}$").values_list("code", flat=True)
+        ]
+        return f"{prefix}{max(numbers, default=0) + 1:03d}"
 
     def __str__(self):
         return self.code

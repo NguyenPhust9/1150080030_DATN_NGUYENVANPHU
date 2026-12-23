@@ -18,7 +18,7 @@
   </form>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
     <a class="btn primary" href="{% url 'notification-create' %}">+ Gửi thông báo</a>
-    <form method="post" action="{% url 'notification-expiring-contracts' %}" onsubmit="return confirm('Gửi thông báo nhắc nhở cho các hợp đồng sắp hết hạn trong 30 ngày tới?');" style="display:inline;">
+    <form method="post" action="{% url 'notification-expiring-contracts' %}" data-confirm="Gửi thông báo nhắc nhở cho các hợp đồng sắp hết hạn trong 30 ngày tới?" style="display:inline;">
       {% csrf_token %}
       <button class="btn" type="submit">Nhắc HĐ sắp hết hạn</button>
     </form>
@@ -77,9 +77,9 @@
 </section>
 {% if page_obj.has_other_pages %}
 <nav class="pagination" aria-label="Phân trang thông báo">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&read={{ read_filter }}">← Trước</a>{% else %}<span class="disabled">← Trước</span>{% endif %}
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&read={{ read_filter }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
   {% for page_number in paginator.page_range %}{% if page_number == page_obj.number %}<span class="current">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&read={{ read_filter }}">{{ page_number }}</a>{% endif %}{% endfor %}
-  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&read={{ read_filter }}">Sau →</a>{% else %}<span class="disabled">Sau →</span>{% endif %}
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&read={{ read_filter }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

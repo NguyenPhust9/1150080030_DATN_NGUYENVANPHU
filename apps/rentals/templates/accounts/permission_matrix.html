@@ -7,7 +7,7 @@
 <div class="page-actions" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
   <div style="display:flex;gap:8px;align-items:center;">
     {% if user|has_perm_code:'accounts.view_user' %}
-    <a class="btn" href="{% url 'accounts' %}">← Quản lý tài khoản</a>
+    <a class="btn" href="{% url 'accounts' %}">Quản lý tài khoản</a>
     {% endif %}
     <a class="btn" href="{% url 'login-history' %}">Lịch sử đăng nhập</a>
   </div>

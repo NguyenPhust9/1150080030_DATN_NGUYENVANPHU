@@ -1,7 +1,8 @@
 import json
 import os
 import time
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 from urllib.parse import unquote, urlencode, urlparse
 
 import cloudinary
@@ -18,13 +19,15 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, Min, OuterRef, ProtectedError, Q, Subquery, Sum
 from django.db.models.functions import Abs, TruncMonth
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
+from .contract_document import build_contract_blocks, build_contract_docx
+from .invoice_builder import contract_meter_prices, create_invoice_from_lines, invoice_form_data
 from .chat_presence import offline_presence, presence_for_users
 from .chat_media import prepare_chat_images, upload_chat_images, remove_chat_uploads, chat_image_url, ChatUploadError
 from .list_metrics import building_filter_value, financial_period_filters, invoice_metrics, payment_metrics
@@ -42,6 +45,7 @@ from .forms import (
     ContractMemberForm,
     ContractRenewForm,
     ContractServiceForm,
+    ContractTerminateForm,
     IncidentManageForm,
     InvoiceBulkCreateForm,
     InvoiceCancelForm,
@@ -99,15 +103,18 @@ from .services import (
     activate_contract,
     add_contract_member,
     add_invoice_item,
+    attach_air_conditioner_fee,
     attach_contract_service,
     cancel_contract,
     cancel_invoice,
     create_monthly_invoice,
+    ensure_room_statuses_current,
     generate_bulk_invoices,
     get_previous_meter_reading_value,
     issue_invoice,
     notify_expiring_contracts,
     recalculate_invoice,
+    room_turnover_info,
     record_payment,
     remove_contract_member,
     remove_contract_service,
@@ -195,6 +202,7 @@ def _delete_room_media(room, media_ids):
 
 
 def public_home(request):
+    ensure_room_statuses_current()
     rooms = list(_with_cover_image(
         Room.objects.filter(status=Room.Status.AVAILABLE, building__is_active=True)
         .select_related("building").prefetch_related("amenities")
@@ -559,7 +567,7 @@ def object_list(request, resource):
             meter_type = ""
         if building_id:
             queryset = queryset.filter(room__building_id=building_id)
-        queryset = queryset.select_related("room__building", "recorded_by")
+        queryset = queryset.select_related("room__building", "recorded_by", "contract")
         context.update({
             "meter_type": meter_type,
             "meter_type_choices": MeterReading.MeterType.choices,
@@ -675,6 +683,7 @@ def object_list(request, resource):
 @login_required
 def room_map(request):
     _require_operator(request.user)
+    ensure_room_statuses_current()
     building_id = request.GET.get("building", "").strip()
     status = request.GET.get("status", "").strip()
     accessible_buildings = (
@@ -694,6 +703,14 @@ def room_map(request):
         .select_related("building").prefetch_related("amenities")
     )
     displayed_rooms = summary_rooms
+    turnover = room_turnover_info(summary_rooms)
+    for room in summary_rooms:
+        computed, related_date = turnover.get(room.id, (None, None))
+        room.turnover_note = ""
+        if room.status == Room.Status.CLEANING and computed == Room.Status.CLEANING and related_date:
+            room.turnover_note = f"Trống từ {related_date + timedelta(days=1):%d/%m}"
+        elif room.status == Room.Status.RESERVED and computed == Room.Status.RESERVED and related_date:
+            room.turnover_note = f"Khách vào {related_date:%d/%m}"
     valid_statuses = {choice for choice, _ in Room.Status.choices}
     if status in valid_statuses:
         displayed_rooms = [room for room in displayed_rooms if room.status == status]
@@ -721,6 +738,7 @@ def room_map(request):
         "occupied": sum(room.status == Room.Status.OCCUPIED for room in summary_rooms),
         "reserved": sum(room.status == Room.Status.RESERVED for room in summary_rooms),
         "maintenance": sum(room.status == Room.Status.MAINTENANCE for room in summary_rooms),
+        "cleaning": sum(room.status == Room.Status.CLEANING for room in summary_rooms),
         "air_conditioned": sum(any(amenity.name == "Máy lạnh" for amenity in room.amenities.all()) for room in summary_rooms),
     }
     stats["without_air_conditioner"] = stats["total"] - stats["air_conditioned"]
@@ -780,6 +798,8 @@ def object_create(request, resource):
             if obj.representative.owner_id is None:
                 obj.representative.owner_id = obj.room.building.owner_id
                 obj.representative.save(update_fields=["owner", "updated_at"])
+        if isinstance(obj, Contract):
+            attach_air_conditioner_fee(obj)
         if isinstance(obj, Room):
             new_media = RoomMedia.objects.bulk_create([
                 RoomMedia(
@@ -797,8 +817,21 @@ def object_create(request, resource):
         else:
             messages.success(request, f"Đã thêm {title.lower()} thành công.")
         return redirect(resource)
+    if resource == "contracts":
+        return render(request, "rentals/contract_form.html", _contract_form_context(request, form, editing=False))
     template = "rentals/room_form.html" if resource == "rooms" else "rentals/form.html"
     return render(request, template, {"form": form, "title": f"Thêm {title.lower()}"})
+
+
+def _contract_form_context(request, form, editing):
+    return {
+        "form": form,
+        "editing": editing,
+        "title": f"Sửa hợp đồng {form.instance.code}" if editing else "Tạo hợp đồng mới",
+        "room_options": form.room_options(),
+        "service_catalog": form.service_catalog,
+        "posted_services": form.posted_services(),
+    }
 
 
 @never_cache
@@ -911,6 +944,8 @@ def object_update(request, resource, object_id):
             "existing_images": obj.media.filter(media_type=RoomMedia.MediaType.IMAGE),
             "existing_videos": obj.media.filter(media_type=RoomMedia.MediaType.VIDEO),
         })
+    if resource == "contracts":
+        return render(request, "rentals/contract_form.html", _contract_form_context(request, form, editing=True))
     return render(request, "rentals/form.html", {"form": form, "title": f"Cập nhật {title.lower()}"})
 
 
@@ -1010,6 +1045,7 @@ def contract_detail(request, contract_id):
     )
     members = contract.members.select_related("tenant").order_by("joined_date", "created_at")
     contract_services = contract.contract_services.select_related("service").all()
+    meter_prices = contract_meter_prices(contract)
     invoices = (
         get_accessible_invoices(request.user)
         .filter(contract=contract)
@@ -1018,6 +1054,13 @@ def contract_detail(request, contract_id):
     member_form = ContractMemberForm(contract=contract, user=request.user, initial={"joined_date": contract.start_date})
     service_form = ContractServiceForm(contract=contract, user=request.user)
     renew_form = ContractRenewForm()
+    today = timezone.localdate()
+    terminate_form = ContractTerminateForm(initial={"move_out_date": today, "settle": True})
+    meter_starts = {}
+    if contract.status == Contract.Status.ACTIVE:
+        period = today.replace(day=1)
+        for meter_type in (MeterReading.MeterType.ELECTRICITY, MeterReading.MeterType.WATER):
+            meter_starts[meter_type] = get_previous_meter_reading_value(contract.room_id, meter_type, period, contract)
     return render(
         request,
         "rentals/contract_detail.html",
@@ -1029,7 +1072,41 @@ def contract_detail(request, contract_id):
             "member_form": member_form,
             "service_form": service_form,
             "renew_form": renew_form,
+            "meter_prices": meter_prices,
+            "terminate_form": terminate_form,
+            "cleaning_days": contract.room.building.cleaning_days,
+            "electricity_start": meter_starts.get(MeterReading.MeterType.ELECTRICITY),
+            "water_start": meter_starts.get(MeterReading.MeterType.WATER),
         },
+    )
+
+
+def _get_printable_contract(request, contract_id):
+    _require_operator(request.user)
+    return get_object_or_404(
+        get_accessible_contracts(request.user).select_related("room__building__owner", "representative"),
+        pk=contract_id,
+    )
+
+
+@login_required
+def contract_download(request, contract_id):
+    contract = _get_printable_contract(request, contract_id)
+    response = HttpResponse(
+        build_contract_docx(contract),
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    response["Content-Disposition"] = f'attachment; filename="hop-dong-{contract.code}.docx"'
+    return response
+
+
+@login_required
+def contract_print(request, contract_id):
+    contract = _get_printable_contract(request, contract_id)
+    return render(
+        request,
+        "rentals/contract_print.html",
+        {"contract": contract, "blocks": build_contract_blocks(contract)},
     )
 
 
@@ -1076,11 +1153,33 @@ def contract_renew(request, contract_id):
 def contract_terminate(request, contract_id):
     _require_operator(request.user)
     contract = get_object_or_404(get_accessible_contracts(request.user), pk=contract_id)
+    form = ContractTerminateForm(request.POST)
+    if not form.is_valid():
+        errors = "; ".join(f"{form.fields[f].label if f in form.fields else ''}: {', '.join(e)}" for f, e in form.errors.items())
+        messages.error(request, f"Thông tin trả phòng không hợp lệ. {errors}")
+        return redirect(f"{reverse('contract-detail', args=[contract.id])}#tra-phong")
+    data = form.cleaned_data
     try:
-        terminate_contract(contract, reason=request.POST.get("reason", "").strip())
-        messages.success(request, f"Đã chấm dứt/thanh lý hợp đồng {contract.code}.")
+        terminated = terminate_contract(
+            contract,
+            reason=data["reason"].strip(),
+            move_out_date=data["move_out_date"],
+            electricity_end=data["electricity_end"],
+            water_end=data["water_end"],
+            settle=data["settle"],
+            due_date=data["due_date"],
+            created_by=request.user,
+        )
     except ValidationError as exc:
         messages.error(request, _extract_error_message(exc))
+        return redirect(f"{reverse('contract-detail', args=[contract.id])}#tra-phong")
+    cleaning_days = contract.room.building.cleaning_days
+    ready = data["move_out_date"] + timedelta(days=cleaning_days + 1)
+    message = f"Đã thanh lý hợp đồng {contract.code}, trả phòng ngày {data['move_out_date']:%d/%m/%Y}."
+    message += f" Phòng {contract.room.number} dọn dẹp {cleaning_days} ngày, nhận khách mới từ {ready:%d/%m/%Y}."
+    messages.success(request, message)
+    for notice in getattr(terminated, "settlement_notices", []):
+        messages.info(request, notice)
     return redirect("contract-detail", contract_id=contract.id)
 
 
@@ -1219,27 +1318,63 @@ def invoice_create(request):
         initial["contract"] = contract_id
     form = InvoiceCreateForm(request.POST or None, user=request.user, initial=initial)
     if form.is_valid():
+        data = form.cleaned_data
         try:
-            invoice = create_monthly_invoice(
-                contract=form.cleaned_data["contract"],
-                period=form.cleaned_data["period"],
-                due_date=form.cleaned_data.get("due_date"),
-                discount=form.cleaned_data.get("discount"),
-                surcharge=form.cleaned_data.get("surcharge"),
-                surcharge_description=form.cleaned_data.get("surcharge_description") or "Phụ thu",
-                status=form.cleaned_data.get("status") or Invoice.Status.DRAFT,
-                notes=form.cleaned_data.get("notes", ""),
-                created_by=request.user,
-            )
+            if data.get("lines_payload") is not None:
+                invoice = create_invoice_from_lines(
+                    contract=data["contract"],
+                    period=data["period"],
+                    due_date=data["due_date"],
+                    lines=data["lines_payload"],
+                    code=data.get("code") or "",
+                    discount=data.get("discount") or Decimal("0"),
+                    paid_amount=data.get("paid_amount") or Decimal("0"),
+                    payment_method=data.get("payment_method") or Payment.Method.CASH,
+                    status=data.get("status") or Invoice.Status.DRAFT,
+                    notes=data.get("notes", ""),
+                    created_by=request.user,
+                )
+            else:
+                invoice = create_monthly_invoice(
+                    contract=data["contract"],
+                    period=data["period"],
+                    due_date=data.get("due_date"),
+                    discount=data.get("discount") or Decimal("0"),
+                    surcharge=data.get("surcharge") or Decimal("0"),
+                    surcharge_description=data.get("surcharge_description") or "Phụ thu",
+                    status=data.get("status") or Invoice.Status.DRAFT,
+                    notes=data.get("notes", ""),
+                    created_by=request.user,
+                )
             messages.success(request, f"Đã tạo hóa đơn {invoice.code} thành công.")
             return redirect("invoice-detail", invoice_id=invoice.id)
         except ValidationError as exc:
             form.add_error(None, _extract_error_message(exc))
     return render(
         request,
-        "rentals/invoice_form.html",
-        {"form": form, "title": "Tạo hóa đơn theo hợp đồng", "bulk": False},
+        "rentals/invoice_create.html",
+        {
+            "form": form,
+            "title": "Tạo hóa đơn mới",
+            "lines_payload": request.POST.get("lines_payload", ""),
+        },
     )
+
+
+@login_required
+def invoice_contract_data(request):
+    _require_operator(request.user)
+    contract = get_object_or_404(
+        get_accessible_contracts(request.user)
+        .filter(status=Contract.Status.ACTIVE)
+        .select_related("room__building", "representative"),
+        pk=request.GET.get("contract") or None,
+    )
+    try:
+        period = date.fromisoformat(request.GET.get("period", "")).replace(day=1)
+    except ValueError:
+        period = timezone.localdate().replace(day=1)
+    return JsonResponse(invoice_form_data(contract, period))
 
 
 @login_required

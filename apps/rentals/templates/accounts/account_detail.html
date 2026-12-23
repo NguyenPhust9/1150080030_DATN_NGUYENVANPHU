@@ -6,7 +6,7 @@
 {% block content %}
 <div class="page-actions" style="flex-wrap:wrap;gap:10px;">
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-    <a class="btn" href="{% url 'accounts' %}">← Danh sách tài khoản</a>
+    <a class="btn" href="{% url 'accounts' %}">Danh sách tài khoản</a>
     {% if can_edit %}
     <a class="btn primary" href="{% url 'account-update' target_user.id %}">Chỉnh sửa tài khoản</a>
     {% endif %}
@@ -102,7 +102,7 @@
     <hr style="border:0;border-top:1px solid var(--line);margin:16px 0;">
     <h2 style="font-size:16px;margin-bottom:10px;">{% if target_user.is_active %}Khóa tài khoản{% else %}Mở khóa tài khoản{% endif %}</h2>
     {% if can_lock %}
-    <form method="post" action="{% url 'account-toggle-lock' target_user.id %}" onsubmit="return confirm('Xác nhận {% if target_user.is_active %}KHÓA{% else %}MỞ KHÓA{% endif %} tài khoản {{ target_user.username }}?');">
+    <form method="post" action="{% url 'account-toggle-lock' target_user.id %}" data-confirm="Xác nhận {% if target_user.is_active %}KHÓA{% else %}MỞ KHÓA{% endif %} tài khoản {{ target_user.username }}?" data-confirm-danger>
       {% csrf_token %}
       <p style="margin-bottom:12px;">
         <label for="{{ lock_form.reason.id_for_label }}">{{ lock_form.reason.label }}</label>

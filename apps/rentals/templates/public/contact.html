@@ -34,7 +34,7 @@
         <p class="contact-map-note"><i data-lucide="info" aria-hidden="true"></i>Bản đồ khu vực mang tính tham khảo. Vui lòng liên hệ để xác nhận vị trí và lối vào trước khi đến.</p>
         <div class="contact-map-actions">
           <a id="contact-directions" class="btn primary" href="{{ selected_building.directions_url }}" target="_blank" rel="noopener noreferrer"><i data-lucide="navigation" aria-hidden="true"></i> Chỉ đường</a>
-          <a id="contact-building-rooms" class="info-text-link" href="{{ selected_building.rooms_url }}">Xem phòng <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+          <a id="contact-building-rooms" class="info-text-link" href="{{ selected_building.rooms_url }}">Xem phòng</a>
           <a id="contact-open-map" class="contact-open-map" href="{{ selected_building.map_url }}" target="_blank" rel="noopener noreferrer">Mở Google Maps <i data-lucide="external-link" aria-hidden="true"></i></a>
         </div>
       </div>
@@ -47,9 +47,9 @@
   <section class="info-section" aria-labelledby="contact-prepare">
     <div class="info-section-heading"><p class="info-kicker">Chuẩn bị trước khi liên hệ</p><h2 id="contact-prepare">Bạn muốn trao đổi về việc gì?</h2></div>
     <div class="info-help-grid">
-      <article><i data-lucide="search" aria-hidden="true"></i><h3>Tìm hoặc xem phòng</h3><p>Cho biết khu vực, khoảng giá, số người ở và thời điểm dự kiến chuyển vào. Nếu đã chọn được phòng, gửi thêm mã phòng và tên tòa nhà.</p><a class="info-text-link" href="{% url 'public-rooms' %}">Xem các phòng đang cho thuê <i data-lucide="arrow-right" aria-hidden="true"></i></a></article>
-      <article><i data-lucide="key-round" aria-hidden="true"></i><h3>Đang thuê phòng</h3><p>Nêu phòng đang thuê và nội dung cần hỗ trợ. Với sự cố trong phòng, mô tả hiện tượng và thời điểm xảy ra để người quản lý có thông tin xử lý.</p><a class="info-text-link" href="{% if user.is_authenticated %}{% if user.role == 'tenant' %}{% url 'tenant-portal' %}{% else %}{% url 'dashboard' %}{% endif %}{% else %}{% url 'login' %}{% endif %}">Vào tài khoản của bạn <i data-lucide="arrow-right" aria-hidden="true"></i></a></article>
-      <article><i data-lucide="monitor" aria-hidden="true"></i><h3>Hỗ trợ website</h3><p>Gửi tên trang hoặc chức năng gặp lỗi, các bước đã thực hiện và ảnh chụp màn hình nếu có. Cho biết bạn đang dùng điện thoại hay máy tính.</p><a class="info-text-link" href="mailto:1150080030@sv.hcmunre.edu.vn">Gửi nội dung cần hỗ trợ <i data-lucide="arrow-right" aria-hidden="true"></i></a></article>
+      <article><i data-lucide="search" aria-hidden="true"></i><h3>Tìm hoặc xem phòng</h3><p>Cho biết khu vực, khoảng giá, số người ở và thời điểm dự kiến chuyển vào. Nếu đã chọn được phòng, gửi thêm mã phòng và tên tòa nhà.</p><a class="info-text-link" href="{% url 'public-rooms' %}">Xem các phòng đang cho thuê</a></article>
+      <article><i data-lucide="key-round" aria-hidden="true"></i><h3>Đang thuê phòng</h3><p>Nêu phòng đang thuê và nội dung cần hỗ trợ. Với sự cố trong phòng, mô tả hiện tượng và thời điểm xảy ra để người quản lý có thông tin xử lý.</p><a class="info-text-link" href="{% if user.is_authenticated %}{% if user.role == 'tenant' %}{% url 'tenant-portal' %}{% else %}{% url 'dashboard' %}{% endif %}{% else %}{% url 'login' %}{% endif %}">Vào tài khoản của bạn</a></article>
+      <article><i data-lucide="monitor" aria-hidden="true"></i><h3>Hỗ trợ website</h3><p>Gửi tên trang hoặc chức năng gặp lỗi, các bước đã thực hiện và ảnh chụp màn hình nếu có. Cho biết bạn đang dùng điện thoại hay máy tính.</p><a class="info-text-link" href="mailto:1150080030@sv.hcmunre.edu.vn">Gửi nội dung cần hỗ trợ</a></article>
     </div>
   </section>
 
@@ -62,7 +62,7 @@
       <details><summary>Tôi xem hợp đồng và hóa đơn của mình ở đâu?<i data-lucide="plus" aria-hidden="true"></i></summary><p>Đăng nhập bằng tài khoản người thuê đã được cấp và liên kết với thông tin thuê của bạn. Tại khu vực người thuê, chọn mục hợp đồng hoặc hóa đơn. Nếu chưa có tài khoản hoặc chưa thấy thông tin, hãy liên hệ người quản lý.</p></details>
     </div>
   </section>
-  <section class="info-callout"><div><h2>Bạn vẫn đang cân nhắc chỗ ở?</h2><p>Quay lại danh sách để xem thông tin và lưu các phòng bạn quan tâm.</p></div><a class="btn primary" href="{% url 'public-rooms' %}">Tiếp tục tìm phòng <i data-lucide="arrow-right" aria-hidden="true"></i></a></section>
+  <section class="info-callout"><div><h2>Bạn vẫn đang cân nhắc chỗ ở?</h2><p>Quay lại danh sách để xem thông tin và lưu các phòng bạn quan tâm.</p></div><a class="btn primary" href="{% url 'public-rooms' %}">Tiếp tục tìm phòng</a></section>
 </div>
 {% endblock %}
 {% block extra_js %}{{ block.super }}<script src="{% static 'js/contact-locations.js' %}?v=locations-1" defer></script>{% endblock %}

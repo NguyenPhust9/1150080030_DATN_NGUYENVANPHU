@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block page_subtitle %}{% if editing %}Chỉnh sửa hợp đồng đang ở trạng thái bản nháp{% else %}Nhập thông tin hợp đồng thuê phòng{% endif %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/contract-form.css' %}?v=form-b">{% endblock %}
+{% block content %}
+<section class="panel contract-create">
+  <header class="contract-create-head">
+    <div>
+      <h2>Thông tin hợp đồng</h2>
+      <p class="muted">{% if editing %}Cập nhật thông tin rồi bấm Lưu thay đổi{% else %}Điền đầy đủ thông tin để tạo hợp đồng mới{% endif %}</p>
+    </div>
+    <a class="btn" href="{% url 'contracts' %}">Danh sách hợp đồng</a>
+  </header>
+
+  {% if form.errors %}
+  <div class="cf-errors" role="alert">
+    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+    {% for field in form %}{% for error in field.errors %}<p>{{ field.label }}: {{ error }}</p>{% endfor %}{% endfor %}
+  </div>
+  {% endif %}
+
+  <form method="post" id="contract-form" novalidate
+        data-previous-url="{% url 'api-meter-previous' %}"
+        data-ac-name="Phí máy lạnh"
+        data-editing="{% if editing %}1{% endif %}"
+        data-posted="{% if form.is_bound %}1{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="status" value="draft">
+    <input type="hidden" name="members_submitted" value="1">
+    {{ form.services_payload }}
+
+    <div class="cf-grid three">
+      <div class="cf-field">
+        <label for="{{ form.code.id_for_label }}">Mã hợp đồng</label>
+        {{ form.code }}
+      </div>
+      <div class="cf-field">
+        <label for="id_room">Phòng *</label>
+        <input type="search" id="room-search" class="form-control" placeholder="Tìm kiếm phòng..." autocomplete="off">
+        <select name="room" id="id_room" class="form-control{% if form.room.errors %} is-invalid{% endif %}" required>
+          <option value="">Chọn phòng</option>
+          {% for r in room_options %}
+          <option value="{{ r.id }}" data-rent="{{ r.rent }}" data-deposit="{{ r.deposit }}" data-ac="{% if r.has_ac %}1{% endif %}" data-status="{{ r.status }}"{% if r.selected %} selected{% endif %}>{{ r.label }}{% if r.area %} • {{ r.area }}m²{% endif %} — {{ r.status_label }}</option>
+          {% endfor %}
+        </select>
+        <small class="cf-muted" id="room-info"></small>
+      </div>
+      <div class="cf-field">
+        <label for="{{ form.representative.id_for_label }}">Người đại diện *</label>
+        {{ form.representative }}
+        <small class="cf-muted" id="rep-hint">Chọn khách thuê bên dưới trước</small>
+      </div>
+    </div>
+
+    <div class="cf-field cf-block">
+      <label>Khách thuê *</label>
+      <input type="search" id="tenant-search" class="form-control" placeholder="Tìm theo tên hoặc số điện thoại..." autocomplete="off">
+      <div class="cf-tenant-list" id="tenant-list">
+        {% for cb in form.members %}
+        <label class="cf-tenant">{{ cb.tag }}<span>{{ cb.choice_label }}</span></label>
+        {% empty %}
+        <p class="cf-muted">Chưa có khách thuê. <a href="{% url 'tenant-create' %}">Thêm khách thuê</a></p>
+        {% endfor %}
+      </div>
+      <small class="cf-muted" id="tenant-count">Đã chọn 0 khách thuê</small>
+    </div>
+
+    <div class="cf-grid two">
+      <div class="cf-field">
+        <label for="{{ form.start_date.id_for_label }}">Ngày bắt đầu *</label>
+        {{ form.start_date }}
+      </div>
+      <div class="cf-field">
+        <label for="{{ form.end_date.id_for_label }}">Ngày kết thúc *</label>
+        {{ form.end_date }}
+        <div class="cf-quick">
+          <span>Nhanh:</span>
+          <button type="button" class="btn compact" data-months="3">3 tháng</button>
+          <button type="button" class="btn compact" data-months="6">6 tháng</button>
+          <button type="button" class="btn compact" data-months="12">1 năm</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cf-grid four">
+      <div class="cf-field">
+        <label for="{{ form.monthly_rent.id_for_label }}">Giá thuê (VNĐ/tháng) *</label>
+        {{ form.monthly_rent }}
+        <small class="cf-money" data-money-for="{{ form.monthly_rent.id_for_label }}"></small>
+      </div>
+      <div class="cf-field">
+        <label for="{{ form.deposit_amount.id_for_label }}">Tiền cọc (VNĐ) *</label>
+        {{ form.deposit_amount }}
+        <small class="cf-money" data-money-for="{{ form.deposit_amount.id_for_label }}"></small>
+      </div>
+      <div class="cf-field">
+        <label for="{{ form.billing_day.id_for_label }}">Ngày lập hóa đơn</label>
+        {{ form.billing_day }}
+      </div>
+      <div class="cf-field">
+        <label for="{{ form.due_day.id_for_label }}">Hạn thanh toán (ngày)</label>
+        {{ form.due_day }}
+      </div>
+    </div>
+
+    <div class="cf-grid four">
+      <div class="cf-field">
+        <label for="{{ form.electricity_price.id_for_label }}">Giá điện (VNĐ/kWh) *</label>
+        {{ form.electricity_price }}
+        <small class="cf-money" data-money-for="{{ form.electricity_price.id_for_label }}"></small>
+      </div>
+      <div class="cf-field">
+        <label for="{{ form.water_price.id_for_label }}">Giá nước (VNĐ/m³) *</label>
+        {{ form.water_price }}
+        <small class="cf-money" data-money-for="{{ form.water_price.id_for_label }}"></small>
+      </div>
+      <div class="cf-field">
+        <label for="{{ form.initial_electricity.id_for_label }}">Chỉ số điện ban đầu (kWh)</label>
+        {{ form.initial_electricity }}
+        <small class="cf-muted">Lấy theo chỉ số cuối của phòng</small>
+      </div>
+      <div class="cf-field">
+        <label for="{{ form.initial_water.id_for_label }}">Chỉ số nước ban đầu (m³)</label>
+        {{ form.initial_water }}
+        <small class="cf-muted">Lấy theo chỉ số cuối của phòng</small>
+      </div>
+    </div>
+
+    <div class="cf-field cf-block">
+      <label for="{{ form.terms.id_for_label }}">Điều khoản hợp đồng *</label>
+      {{ form.terms }}
+    </div>
+
+    <div class="cf-block">
+      <div class="cf-section-head">
+        <h3>Phí dịch vụ</h3>
+        <div class="cf-add-service">
+          <select id="service-picker" class="form-control">
+            <option value="">Chọn dịch vụ để thêm</option>
+            {% for s in service_catalog %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+          </select>
+          <button type="button" class="btn" id="service-add">Thêm</button>
+        </div>
+      </div>
+      <div class="cf-table-wrap">
+        <table class="cf-table">
+          <thead><tr><th>Dịch vụ</th><th>Đơn vị</th><th>Đơn giá (VNĐ)</th><th>Số lượng</th><th></th></tr></thead>
+          <tbody id="service-rows"></tbody>
+        </table>
+        <p class="cf-muted cf-empty" id="service-empty">Chưa có phí dịch vụ nào.</p>
+      </div>
+      <small class="cf-muted">Theo người: để số lượng 1 thì khi lập hóa đơn hệ thống tự lấy số người ở.</small>
+    </div>
+
+    <div class="cf-field cf-block">
+      <label for="{{ form.notes.id_for_label }}">Ghi chú</label>
+      {{ form.notes }}
+    </div>
+
+    <div class="cf-actions">
+      <a class="btn" href="{% url 'contracts' %}">Hủy</a>
+      <button type="submit" class="btn primary">{% if editing %}Lưu thay đổi{% else %}Tạo hợp đồng{% endif %}</button>
+    </div>
+  </form>
+</section>
+{{ service_catalog|json_script:"service-catalog" }}
+{{ posted_services|json_script:"posted-services" }}
+<script src="{% static 'js/contract-form.js' %}?v=form-b"></script>
+{% endblock %}

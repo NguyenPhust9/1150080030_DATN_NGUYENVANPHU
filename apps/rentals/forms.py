@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from decimal import Decimal
 
@@ -34,7 +35,7 @@ from .permissions import (
     is_owner,
     is_staff_role,
 )
-from .services import get_previous_meter_reading_value
+from .services import get_previous_meter_reading_value, period_bounds
 
 User = get_user_model()
 
@@ -50,7 +51,7 @@ class StyledModelForm(forms.ModelForm):
 class BuildingForm(StyledModelForm):
     class Meta:
         model = Building
-        fields = ("name", "address", "owner", "staff", "description", "is_active")
+        fields = ("name", "address", "owner", "staff", "description", "cleaning_days", "is_active")
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, user=user, **kwargs)
@@ -209,7 +210,67 @@ class TenantUserLinkForm(forms.ModelForm):
         self.fields["user"].queryset = User.objects.filter(role="tenant").filter(linked_filter)
 
 
+DEFAULT_CONTRACT_TERMS = """ĐIỀU KHOẢN HỢP ĐỒNG THUÊ PHÒNG
+
+1. BÊN CHO THUÊ (Chủ nhà):
+- Cung cấp phòng ở đầy đủ tiện nghi theo thỏa thuận
+- Đảm bảo an ninh, an toàn cho khách thuê
+- Bảo trì, sửa chữa các hư hỏng do hao mòn tự nhiên
+
+2. BÊN THUÊ (Khách thuê):
+- Thanh toán đúng hạn tiền thuê và các chi phí khác
+- Sử dụng phòng đúng mục đích, giữ gìn vệ sinh
+- Không được cải tạo, sửa chữa phòng mà không có sự đồng ý
+- Báo cáo kịp thời các hư hỏng, sự cố
+
+3. ĐIỀU KHOẢN CHUNG:
+- Thời hạn hợp đồng: Từ ngày bắt đầu đến ngày kết thúc
+- Tiền cọc: Được hoàn trả khi kết thúc hợp đồng (trừ các khoản phát sinh)
+- Thanh toán: Hàng tháng vào ngày quy định
+- Điện, nước: Tính theo chỉ số đồng hồ và giá quy định
+- Phí dịch vụ: Theo thỏa thuận riêng
+
+4. CHẤM DỨT HỢP ĐỒNG:
+- Bên thuê có thể chấm dứt hợp đồng trước thời hạn với thông báo trước 30 ngày
+- Bên cho thuê có thể chấm dứt hợp đồng nếu vi phạm nghiêm trọng
+- Hoàn trả tiền cọc sau khi kiểm tra tình trạng phòng
+
+5. ĐIỀU KHOẢN KHÁC:
+- Hai bên cam kết thực hiện đúng các điều khoản đã thỏa thuận
+- Mọi tranh chấp sẽ được giải quyết thông qua thương lượng
+- Hợp đồng có hiệu lực kể từ ngày ký"""
+
+
+DATE_INPUT_FORMATS = ["%d/%m/%Y", "%Y-%m-%d"]
+
+
+def _vn_date_widget():
+    return forms.DateInput(
+        format="%d/%m/%Y",
+        attrs={"placeholder": "dd/mm/yyyy", "inputmode": "numeric", "maxlength": "10", "autocomplete": "off"},
+    )
+
+
 class ContractForm(StyledModelForm):
+    """Form thêm/sửa hợp đồng, bố cục theo form "Tạo hợp đồng mới" của QL_PhongTro."""
+
+    members = forms.ModelMultipleChoiceField(
+        label="Khách thuê",
+        queryset=Tenant.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+    members_submitted = forms.CharField(required=False, widget=forms.HiddenInput)
+    services_payload = forms.CharField(required=False, widget=forms.HiddenInput)
+    electricity_price = forms.DecimalField(
+        label="Giá điện (VNĐ/kWh)", max_digits=14, decimal_places=2, min_value=Decimal("0"),
+        widget=forms.NumberInput(attrs={"step": "100"}),
+    )
+    water_price = forms.DecimalField(
+        label="Giá nước (VNĐ/m³)", max_digits=14, decimal_places=2, min_value=Decimal("0"),
+        widget=forms.NumberInput(attrs={"step": "100"}),
+    )
+
     class Meta:
         model = Contract
         fields = (
@@ -223,18 +284,33 @@ class ContractForm(StyledModelForm):
             "billing_day",
             "due_day",
             "status",
+            "initial_electricity",
+            "initial_water",
+            "terms",
             "notes",
         )
         widgets = {
-            "start_date": forms.DateInput(attrs={"type": "date"}),
-            "end_date": forms.DateInput(attrs={"type": "date"}),
+            "start_date": _vn_date_widget(),
+            "end_date": _vn_date_widget(),
+            "terms": forms.Textarea(attrs={"rows": 12, "class": "form-control contract-terms-input"}),
+            "notes": forms.Textarea(attrs={"rows": 3}),
         }
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, user=user, **kwargs)
+        self.fields["code"].required = False
+        self.fields["code"].help_text = "Để trống để hệ thống tự cấp mã (HD001, HD002…)."
+        if self.instance._state.adding and not self.initial.get("code"):
+            self.initial["code"] = Contract.next_code()
+        self.fields["terms"].required = True
+        self.fields["terms"].error_messages["required"] = "Điều khoản là bắt buộc."
+        if not self.initial.get("terms"):
+            self.initial["terms"] = DEFAULT_CONTRACT_TERMS
         self.fields["status"].required = False
         self.fields["status"].choices = [(Contract.Status.DRAFT, "Bản nháp")]
         self.fields["status"].initial = Contract.Status.DRAFT
+        for name in ("start_date", "end_date"):
+            self.fields[name].input_formats = DATE_INPUT_FORMATS
         if user is not None:
             self.fields["room"].queryset = get_accessible_rooms(user)
             tenants_qs = get_accessible_tenants(user)
@@ -245,9 +321,138 @@ class ContractForm(StyledModelForm):
             else:
                 tenants_qs = tenants_qs.filter(is_active=True)
             self.fields["representative"].queryset = tenants_qs
+        self.fields["members"].queryset = self.fields["representative"].queryset.order_by("full_name")
+        self.fields["members"].label_from_instance = lambda t: f"{t.full_name} • {t.phone}" if t.phone else t.full_name
+        self.fields["representative"].label_from_instance = lambda t: t.full_name
+        services_qs = get_accessible_services(user) if user is not None else Service.objects.all()
+        self.service_catalog = [
+            {"id": str(srv.id), "name": srv.name, "unit": srv.unit, "unit_label": srv.get_unit_display(),
+             "price": float(srv.unit_price)}
+            for srv in services_qs.filter(is_active=True).exclude(unit__in=METERED_UNITS).order_by("name")
+        ]
+        self._init_meter_prices(user)
+        self.initial_services = []
+        if self.instance.pk and not self.instance._state.adding:
+            member_ids = [str(pk) for pk in self.instance.members.values_list("tenant_id", flat=True)]
+            if self.instance.representative_id:
+                member_ids.append(str(self.instance.representative_id))
+            self.initial.setdefault("members", member_ids)
+            self.initial_services = [
+                {"service_id": str(cs.service_id), "unit_price": float(cs.unit_price), "quantity": float(cs.quantity)}
+                for cs in self.instance.contract_services.exclude(service__unit__in=METERED_UNITS)
+            ]
+
+    METER_PRICE_FIELDS = (
+        ("electricity_price", Service.Unit.KWH),
+        ("water_price", Service.Unit.CUBIC_METER),
+    )
+
+    def _init_meter_prices(self, user):
+        """Giá điện/nước mặc định lấy từ danh mục (hoặc giá riêng đã lưu của hợp đồng), vẫn sửa được."""
+        from .invoice_builder import contract_meter_price
+
+        owner_id = user.pk if user is not None and is_owner(user) else None
+        contract = None if self.instance._state.adding else self.instance
+        for name, unit in self.METER_PRICE_FIELDS:
+            srv, price, _own = contract_meter_price(contract, unit, owner_id)
+            if price is not None:
+                self.initial.setdefault(name, int(price) if price == price.to_integral_value() else price)
+            elif not srv:
+                self.fields[name].required = False
+
+    def _save_meter_prices(self, contract):
+        """Giá khác danh mục thì lưu làm giá riêng của hợp đồng; bằng giá danh mục thì theo danh mục."""
+        from .invoice_builder import _default_service
+
+        owner_id = contract.room.building.owner_id
+        for name, unit in self.METER_PRICE_FIELDS:
+            price = self.cleaned_data.get(name)
+            if price is None:
+                continue
+            default = _default_service(owner_id, unit)
+            own = contract.contract_services.filter(service__unit=unit)
+            if default and price == default.unit_price:
+                own.delete()
+                continue
+            service = (own.first().service if own.exists() else default)
+            if service is None:
+                continue
+            own.exclude(service=service).delete()
+            ContractService.objects.update_or_create(
+                contract=contract, service=service,
+                defaults={"unit_price": price, "quantity": Decimal("1"), "is_active": True},
+            )
+
+    def room_options(self):
+        """Phòng kèm dữ liệu để form tự điền giá thuê, tiền cọc và phí máy lạnh."""
+        from .services import AIR_CONDITIONER_AMENITY
+
+        rooms = (
+            self.fields["room"].queryset.select_related("building").prefetch_related("amenities")
+            .order_by("building__name", "number")
+        )
+        selected = str(self["room"].value() or "")
+        return [
+            {
+                "id": str(room.id), "selected": str(room.id) == selected,
+                "label": f"{room.number} • {room.building.name}",
+                "area": f"{room.area:g}" if room.area else "", "rent": int(room.monthly_rent),
+                "deposit": int(room.deposit_amount), "status": room.status, "status_label": room.get_status_display(),
+                "has_ac": any(a.name == AIR_CONDITIONER_AMENITY for a in room.amenities.all()),
+            }
+            for room in rooms
+        ]
+
+    def clean_services_payload(self):
+        raw = self.cleaned_data.get("services_payload")
+        if raw in (None, ""):
+            return None
+        try:
+            items = json.loads(raw)
+        except (TypeError, ValueError):
+            raise forms.ValidationError("Dữ liệu phí dịch vụ không hợp lệ.") from None
+        if not isinstance(items, list) or len(items) > 30:
+            raise forms.ValidationError("Dữ liệu phí dịch vụ không hợp lệ.")
+        allowed = {item["id"] for item in self.service_catalog}
+        services = {str(srv.id): srv for srv in Service.objects.filter(pk__in=allowed)}
+        result = {}
+        for item in items:
+            if not isinstance(item, dict) or str(item.get("service_id")) not in services:
+                raise forms.ValidationError("Phí dịch vụ không có trong danh mục.")
+            try:
+                price = Decimal(str(item.get("unit_price", 0)))
+                quantity = Decimal(str(item.get("quantity", 1)))
+            except (ArithmeticError, ValueError):
+                raise forms.ValidationError("Đơn giá hoặc số lượng dịch vụ không hợp lệ.") from None
+            if not price.is_finite() or price < 0 or not quantity.is_finite() or quantity <= 0:
+                raise forms.ValidationError("Đơn giá không được âm và số lượng phải lớn hơn 0.")
+            result[str(item["service_id"])] = (services[str(item["service_id"])], price, quantity)
+        return list(result.values())
+
+    def posted_services(self):
+        """Danh sách phí dịch vụ đang hiển thị (giữ lại số đã nhập khi form báo lỗi)."""
+        if self.is_bound:
+            try:
+                items = json.loads(self.data.get("services_payload") or "null")
+            except ValueError:
+                items = None
+            if isinstance(items, list):
+                return items
+        return self.initial_services
+
+    def clean_code(self):
+        code = (self.cleaned_data.get("code") or "").strip().upper()
+        return code or Contract.next_code()
 
     def clean_status(self):
         return Contract.Status.DRAFT
+
+    def _selected_members(self):
+        members = list(self.cleaned_data.get("members") or [])
+        representative = self.cleaned_data.get("representative")
+        if representative and representative not in members:
+            members.append(representative)
+        return members
 
     def clean(self):
         if self.instance and self.instance.pk:
@@ -260,7 +465,37 @@ class ContractForm(StyledModelForm):
                 raise forms.ValidationError(
                     "Chỉ có thể chỉnh sửa hợp đồng khi đang ở trạng thái Bản nháp."
                 )
-        return super().clean()
+        cleaned = super().clean()
+        room, start, end = cleaned.get("room"), cleaned.get("start_date"), cleaned.get("end_date")
+        if room and start and end and start <= end:
+            probe = Contract(pk=self.instance.pk, room=room, start_date=start, end_date=end)
+            message = probe.room_conflict_message()
+            if message:
+                self.add_error("start_date", message)
+        return cleaned
+
+    def _save_m2m(self):
+        super()._save_m2m()
+        contract = self.instance
+        if self.cleaned_data.get("members_submitted"):
+            wanted = {t.pk for t in self._selected_members()} - {contract.representative_id}
+            contract.members.exclude(tenant_id__in=wanted).delete()
+            existing = set(contract.members.values_list("tenant_id", flat=True))
+            ContractMember.objects.bulk_create([
+                ContractMember(contract=contract, tenant_id=pk, joined_date=contract.start_date)
+                for pk in wanted - existing
+            ])
+        self._save_meter_prices(contract)
+        services = self.cleaned_data.get("services_payload")
+        if services is not None:
+            keep = []
+            for service, price, quantity in services:
+                ContractService.objects.update_or_create(
+                    contract=contract, service=service,
+                    defaults={"unit_price": price, "quantity": quantity, "is_active": True},
+                )
+                keep.append(service.pk)
+            contract.contract_services.exclude(service_id__in=keep).exclude(service__unit__in=METERED_UNITS).delete()
 
     def save(self, commit=True):
         obj = super().save(commit=False)
@@ -293,6 +528,45 @@ class ContractRenewForm(forms.Form):
         label="Ghi chú gia hạn",
         required=False,
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 2, "placeholder": "Ghi chú thêm..."}),
+    )
+
+
+class ContractTerminateForm(forms.Form):
+    move_out_date = forms.DateField(
+        label="Ngày trả phòng thực tế",
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+    )
+    electricity_end = forms.DecimalField(
+        label="Chỉ số điện chốt (kWh)",
+        max_digits=14,
+        decimal_places=2,
+        required=False,
+        min_value=Decimal("0"),
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "1", "placeholder": "Để trống nếu chưa chốt"}),
+    )
+    water_end = forms.DecimalField(
+        label="Chỉ số nước chốt (m³)",
+        max_digits=14,
+        decimal_places=2,
+        required=False,
+        min_value=Decimal("0"),
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "1", "placeholder": "Để trống nếu chưa chốt"}),
+    )
+    settle = forms.BooleanField(
+        label="Lập hóa đơn tất toán (tiền phòng tính theo số ngày ở trong tháng trả phòng)",
+        required=False,
+        initial=True,
+    )
+    due_date = forms.DateField(
+        label="Hạn thanh toán hóa đơn tất toán",
+        required=False,
+        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+    )
+    reason = forms.CharField(
+        label="Lý do / ghi chú",
+        required=False,
+        max_length=500,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 2, "placeholder": "Ví dụ: khách chuyển công tác"}),
     )
 
 
@@ -336,6 +610,9 @@ class ServiceForm(StyledModelForm):
         return obj
 
 
+METERED_UNITS = (Service.Unit.KWH, Service.Unit.CUBIC_METER)
+
+
 class ContractServiceForm(StyledModelForm):
     unit_price = forms.DecimalField(
         label="Đơn giá áp dụng (để trống sẽ lấy giá mặc định của dịch vụ)",
@@ -354,7 +631,20 @@ class ContractServiceForm(StyledModelForm):
         self.contract = contract
         super().__init__(*args, user=user, **kwargs)
         services_qs = get_accessible_services(user).filter(is_active=True) if user else Service.objects.filter(is_active=True)
-        self.fields["service"].queryset = services_qs
+        # Điện/nước tính theo chỉ số với đơn giá chung trong danh mục, không gắn riêng từng hợp đồng.
+        self.fields["service"].queryset = services_qs.exclude(unit__in=METERED_UNITS)
+        self.fields["service"].label_from_instance = (
+            lambda s: f"{s.name} ({s.get_unit_display()}) — " + f"{s.unit_price:,.0f}".replace(",", ".") + " đ"
+        )
+        self.fields["unit_price"].label = "Đơn giá áp dụng"
+        self.fields["quantity"].label = "Số lượng"
+        self.fields["is_active"].label = "Đang áp dụng"
+
+    def clean_service(self):
+        service = self.cleaned_data["service"]
+        if service.unit in METERED_UNITS:
+            raise forms.ValidationError("Điện, nước tính theo chỉ số đồng hồ với đơn giá chung, không cần gắn vào hợp đồng.")
+        return service
 
 
 class MeterReadingForm(StyledModelForm):
@@ -369,31 +659,61 @@ class MeterReadingForm(StyledModelForm):
 
     class Meta:
         model = MeterReading
-        fields = ("room", "meter_type", "period", "previous_value", "current_value")
+        fields = ("room", "contract", "meter_type", "period", "previous_value", "current_value")
         widgets = {"period": forms.DateInput(attrs={"type": "date"})}
+        help_texts = {"contract": "Để trống để hệ thống tự chọn. Chỉ cần chọn khi trong tháng phòng có 2 khách (đổi khách giữa tháng)."}
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, user=user, **kwargs)
+        contracts = Contract.objects.exclude(status__in=(Contract.Status.DRAFT, Contract.Status.CANCELLED))
         if user is not None:
             self.fields["room"].queryset = get_accessible_rooms(user)
+            contracts = get_accessible_contracts(user).filter(pk__in=contracts.values("pk"))
+        self.fields["contract"].queryset = contracts.select_related("room", "representative").order_by("code")
+        self.fields["contract"].required = False
+        self.fields["contract"].label_from_instance = (
+            lambda c: f"{c.code} • Phòng {c.room.number} — {c.representative.full_name}"
+        )
 
     def clean(self):
         cleaned = super().clean()
         room = cleaned.get("room")
+        contract = cleaned.get("contract")
         meter_type = cleaned.get("meter_type")
         period = cleaned.get("period")
         prev_val = cleaned.get("previous_value")
         curr_val = cleaned.get("current_value")
 
+        if room and period:
+            if contract and contract.room_id != room.pk:
+                self.add_error("contract", "Hợp đồng không thuộc phòng đã chọn.")
+                return cleaned
+            if not contract:
+                period_start, period_end = period_bounds(period)
+                candidates = [
+                    c for c in room.contracts.exclude(status__in=(Contract.Status.DRAFT, Contract.Status.CANCELLED))
+                    if c.start_date <= period_end and c.effective_end_date >= period_start
+                ]
+                if len(candidates) > 1:
+                    codes = ", ".join(c.code for c in candidates)
+                    self.add_error("contract", f"Tháng này phòng có {len(candidates)} hợp đồng ({codes}). Hãy chọn hợp đồng.")
+                    return cleaned
+                contract = candidates[0] if candidates else None
+                cleaned["contract"] = contract
+                self.instance.contract = contract
+
         if room and meter_type and period:
-            dup_qs = MeterReading.objects.filter(room=room, meter_type=meter_type, period=period)
+            if contract:
+                dup_qs = MeterReading.objects.filter(contract=contract, meter_type=meter_type, period=period)
+            else:
+                dup_qs = MeterReading.objects.filter(room=room, contract__isnull=True, meter_type=meter_type, period=period)
             if self.instance and self.instance.pk:
                 dup_qs = dup_qs.exclude(pk=self.instance.pk)
             if dup_qs.exists():
                 raise forms.ValidationError("Đã tồn tại bản ghi chỉ số cho phòng, loại đồng hồ và kỳ này.")
 
             if prev_val is None:
-                prev_val = get_previous_meter_reading_value(room, meter_type, period)
+                prev_val = get_previous_meter_reading_value(room, meter_type, period, contract)
                 cleaned["previous_value"] = prev_val
                 self.instance.previous_value = prev_val
 
@@ -405,15 +725,22 @@ class MeterReadingForm(StyledModelForm):
 
 
 class InvoiceCreateForm(forms.Form):
+    code = forms.CharField(
+        label="Mã hóa đơn",
+        max_length=40,
+        required=False,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Để trống để tự sinh"}),
+    )
     contract = forms.ModelChoiceField(
         label="Hợp đồng",
         queryset=Contract.objects.none(),
         widget=forms.Select(attrs={"class": "form-control"}),
     )
     period = forms.DateField(
-        label="Kỳ hóa đơn (ngày 01 của tháng)",
+        label="Kỳ hóa đơn (tháng)",
         initial=lambda: date.today().replace(day=1),
-        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+        input_formats=["%Y-%m", "%Y-%m-%d"],
+        widget=forms.DateInput(format="%Y-%m", attrs={"class": "form-control", "type": "month"}),
     )
     due_date = forms.DateField(
         label="Hạn thanh toán",
@@ -460,14 +787,54 @@ class InvoiceCreateForm(forms.Form):
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}),
     )
 
+    paid_amount = forms.DecimalField(
+        label="Đã thanh toán",
+        max_digits=14,
+        decimal_places=2,
+        required=False,
+        initial=Decimal("0"),
+        min_value=Decimal("0"),
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+    payment_method = forms.ChoiceField(
+        label="Hình thức thanh toán",
+        choices=Payment.Method.choices,
+        required=False,
+        initial=Payment.Method.CASH,
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
+    lines_payload = forms.CharField(required=False, widget=forms.HiddenInput)
+
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.is_bound and not self.initial.get("code"):
+            self.initial["code"] = Invoice.next_code()
         if user is not None:
             self.fields["contract"].queryset = (
                 get_accessible_contracts(user)
                 .filter(status=Contract.Status.ACTIVE)
                 .select_related("room__building", "representative")
+                .order_by("code")
             )
+            self.fields["contract"].label_from_instance = (
+                lambda c: f"{c.code} • Phòng {c.room.number} • {c.room.building.name} — {c.representative.full_name}"
+            )
+
+    def clean_period(self):
+        period = self.cleaned_data["period"]
+        return period.replace(day=1)
+
+    def clean_lines_payload(self):
+        raw = (self.cleaned_data.get("lines_payload") or "").strip()
+        if not raw:
+            return None
+        try:
+            lines = json.loads(raw)
+        except json.JSONDecodeError:
+            raise forms.ValidationError("Dữ liệu khoản tiền không hợp lệ.") from None
+        if not isinstance(lines, list):
+            raise forms.ValidationError("Dữ liệu khoản tiền không hợp lệ.")
+        return lines
 
 
 class InvoiceBulkCreateForm(forms.Form):

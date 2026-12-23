@@ -30,7 +30,7 @@
       </div>
       <div class="price-hero-actions">
         <a class="btn-warm-outline" href="{% url 'rooms' %}" title="Về danh sách phòng">
-          <i data-lucide="arrow-left"></i> Danh sách phòng
+         Danh sách phòng
         </a>
         <a class="btn-warm-outline" href="{% url 'room-update' room.id %}" title="Chỉnh sửa thông số phòng">
           <i data-lucide="pencil"></i> Chỉnh sửa phòng
@@ -147,7 +147,7 @@
               <i data-lucide="check-check"></i> Đã áp dụng mức giá này
             </div>
           {% elif latest_suggestion.current_price == room.monthly_rent %}
-            <form method="post" action="{% url 'price-suggestion-apply' room.id latest_suggestion.id %}" onsubmit="return confirm('Bạn có chắc muốn cập nhật giá niêm yết của phòng {{ room.number }} thành {{ latest_suggestion.suggested_price|vnd }} đ?');">
+            <form method="post" action="{% url 'price-suggestion-apply' room.id latest_suggestion.id %}" data-confirm="Bạn có chắc muốn cập nhật giá niêm yết của phòng {{ room.number }} thành {{ latest_suggestion.suggested_price|vnd }} đ?">
               {% csrf_token %}
               <button class="btn-warm-apply" type="submit">
                 <i data-lucide="badge-check"></i> Áp dụng giá này ngay
@@ -330,7 +330,7 @@
                   <i data-lucide="check-check"></i> Đã áp dụng ({{ item.applied_at|date:"d/m" }})
                 </span>
               {% elif item.current_price == room.monthly_rent %}
-                <form method="post" action="{% url 'price-suggestion-apply' room.id item.id %}" style="display:inline;" onsubmit="return confirm('Bạn có chắc muốn áp dụng mức giá {{ item.suggested_price|vnd }} đ/tháng?');">
+                <form method="post" action="{% url 'price-suggestion-apply' room.id item.id %}" style="display:inline;" data-confirm="Bạn có chắc muốn áp dụng mức giá {{ item.suggested_price|vnd }} đ/tháng?">
                   {% csrf_token %}
                   <button class="btn-warm-mini" type="submit">
                     <i data-lucide="badge-check"></i> Áp dụng

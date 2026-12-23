@@ -1,11 +1,13 @@
 from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
 from apps.rentals.models import Building, Contract, ContractMember, Room, Tenant
+from apps.rentals.services import sync_room_statuses
 
 User = get_user_model()
 
@@ -152,6 +154,7 @@ class TenantAndContractLifecycleTests(TestCase):
                 "deposit_amount": "3700000",
                 "billing_day": "1",
                 "due_day": "10",
+                "terms": "Điều khoản thử nghiệm",
                 "notes": "Không nuôi thú cưng",
             },
         )
@@ -234,7 +237,7 @@ class TenantAndContractLifecycleTests(TestCase):
         self.assertEqual(self.draft_contract.end_date, date(2026, 12, 31))
         self.assertEqual(self.draft_contract.monthly_rent, Decimal("3800000"))
 
-        # Create a non-overlapping future contract (2027-01-01 -> 2027-06-30) and activate it
+        # Next tenant cannot start 2027-01-01: the room needs 2 cleaning days after 2026-12-31.
         future_contract = Contract.objects.create(
             code="HD-FUTURE-101",
             room=self.room1,
@@ -247,22 +250,38 @@ class TenantAndContractLifecycleTests(TestCase):
             due_day=5,
             status=Contract.Status.DRAFT,
         )
-        self.client.post(reverse("contract-activate", args=[future_contract.id]))
-        future_contract.refresh_from_db()
-        self.assertEqual(future_contract.status, Contract.Status.ACTIVE)
+        with patch("django.utils.timezone.localdate", return_value=date(2026, 12, 23)):
+            self.client.post(reverse("contract-activate", args=[future_contract.id]))
+            future_contract.refresh_from_db()
+            self.assertEqual(future_contract.status, Contract.Status.DRAFT)
 
-        # Terminate first contract: since future_contract is still ACTIVE, room stays OCCUPIED
-        self.client.post(reverse("contract-terminate", args=[self.draft_contract.id]))
-        self.draft_contract.refresh_from_db()
-        self.room1.refresh_from_db()
-        self.assertEqual(self.draft_contract.status, Contract.Status.TERMINATED)
-        self.assertEqual(self.room1.status, Room.Status.OCCUPIED)
+            # Starting 2027-01-03 (after the cleaning days) is allowed.
+            Contract.objects.filter(pk=future_contract.pk).update(start_date=date(2027, 1, 3))
+            self.client.post(reverse("contract-activate", args=[future_contract.id]))
+            future_contract.refresh_from_db()
+            self.assertEqual(future_contract.status, Contract.Status.ACTIVE)
+            self.room1.refresh_from_db()
+            self.assertEqual(self.room1.status, Room.Status.OCCUPIED)
 
-        # Terminate second contract: now no active contracts remain, room becomes AVAILABLE
-        self.client.post(reverse("contract-terminate", args=[future_contract.id]))
-        future_contract.refresh_from_db()
+            # Tenant moves out today: room is being cleaned, next tenant is booked.
+            self.client.post(
+                reverse("contract-terminate", args=[self.draft_contract.id]),
+                {"move_out_date": "2026-12-23"},
+            )
+            self.draft_contract.refresh_from_db()
+            self.room1.refresh_from_db()
+            self.assertEqual(self.draft_contract.status, Contract.Status.TERMINATED)
+            self.assertEqual(self.draft_contract.move_out_date, date(2026, 12, 23))
+            self.assertEqual(self.room1.status, Room.Status.CLEANING)
+
+            # Cancel the future contract: room keeps cleaning, then becomes available.
+            self.client.post(reverse("contract-cancel", args=[future_contract.id]))
+            future_contract.refresh_from_db()
+            self.room1.refresh_from_db()
+            self.assertEqual(future_contract.status, Contract.Status.CANCELLED)
+            self.assertEqual(self.room1.status, Room.Status.CLEANING)
+        sync_room_statuses(today=date(2026, 12, 26))
         self.room1.refresh_from_db()
-        self.assertEqual(future_contract.status, Contract.Status.TERMINATED)
         self.assertEqual(self.room1.status, Room.Status.AVAILABLE)
 
     def test_contract_members_management(self):

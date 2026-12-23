@@ -37,7 +37,7 @@
         {% for x in objects %}
         <tr>
           <td class="row-number">{{ page_obj.start_index|add:forloop.counter0 }}</td>
-          <td>{{ x.room }}</td>
+          <td>{{ x.room }}{% if x.contract %}<small class="muted" style="display:block">{{ x.contract.code }}</small>{% endif %}</td>
           <td><span class="badge">{{ x.get_meter_type_display }}</span></td>
           <td>{{ x.period|date:"m/Y" }}</td>
           <td>{{ x.previous_value }}</td>
@@ -54,9 +54,9 @@
 </section>
 {% if page_obj.has_other_pages %}
 <nav class="pagination" aria-label="Phân trang chỉ số">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&meter_type={{ meter_type }}">← Trước</a>{% else %}<span class="disabled">← Trước</span>{% endif %}
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&meter_type={{ meter_type }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
   {% for page_number in paginator.page_range %}{% if page_number == page_obj.number %}<span class="current">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&meter_type={{ meter_type }}">{{ page_number }}</a>{% endif %}{% endfor %}
-  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&meter_type={{ meter_type }}">Sau →</a>{% else %}<span class="disabled">Sau →</span>{% endif %}
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&meter_type={{ meter_type }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

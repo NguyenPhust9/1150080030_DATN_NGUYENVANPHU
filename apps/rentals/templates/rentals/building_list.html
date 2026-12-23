@@ -27,6 +27,6 @@
       <footer><span>Tạo lúc {{ x.created_at|date:"d/m/Y" }}</span>{% if x.is_active %}<span class="status-dot active">Hoạt động</span>{% else %}<span class="status-dot inactive">Ngừng hoạt động</span>{% endif %}</footer>
     </article>{% empty %}<div class="empty-state">Không tìm thấy tòa nhà phù hợp.</div>{% endfor %}
   </div>
-  <footer class="building-footer"><span>Hiển thị {{ page_obj.start_index }}–{{ page_obj.end_index }} của {{ paginator.count }} tòa nhà</span>{% if page_obj.has_other_pages %}<nav class="pagination">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&status={{ status }}&sort={{ sort }}">←</a>{% endif %}<span class="current">{{ page_obj.number }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&status={{ status }}&sort={{ sort }}">→</a>{% endif %}</nav>{% endif %}</footer>
+  <footer class="building-footer"><span>Hiển thị {{ page_obj.start_index }}–{{ page_obj.end_index }} của {{ paginator.count }} tòa nhà</span>{% if page_obj.has_other_pages %}<nav class="pagination">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&status={{ status }}&sort={{ sort }}">Trước</a>{% endif %}<span class="current">{{ page_obj.number }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&status={{ status }}&sort={{ sort }}">Sau</a>{% endif %}</nav>{% endif %}</footer>
 </section>
 {% endblock %}

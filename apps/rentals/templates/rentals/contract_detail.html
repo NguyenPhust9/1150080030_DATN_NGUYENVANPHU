@@ -1,9 +1,15 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/contract-detail.css' %}?v=turnover-d">{% endblock %}
 {% block page_title %}Hợp đồng {{ contract.code }}{% endblock %}
+{% block page_subtitle %}Thông tin chi tiết hợp đồng {{ contract.code }}{% endblock %}
 {% block content %}
+<div class="contract-detail-page">
 <div class="page-actions" style="flex-wrap:wrap;gap:10px;">
   <div style="display:flex;gap:8px;align-items:center;">
-    <a class="btn" href="{% url 'contracts' %}">← Danh sách hợp đồng</a>
+    <a class="btn" href="{% url 'contracts' %}">Danh sách hợp đồng</a>
+    <a class="btn" href="{% url 'contract-print' contract.id %}?auto=1" target="_blank" rel="noopener"><i data-lucide="printer"></i> In hợp đồng</a>
+    <a class="btn" href="{% url 'contract-download' contract.id %}"><i data-lucide="download"></i> Tải hợp đồng</a>
     {% if contract.status == 'draft' %}
     <a class="btn primary" href="{% url 'contract-update' contract.id %}">Chỉnh sửa hợp đồng nháp</a>
     {% endif %}
@@ -13,19 +19,16 @@
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
     {% if contract.status == 'draft' %}
-    <form method="post" action="{% url 'contract-activate' contract.id %}" onsubmit="return confirm('Xác nhận kích hoạt hợp đồng {{ contract.code }}? Phòng sẽ chuyển sang trạng thái Đang thuê.');">
+    <form method="post" action="{% url 'contract-activate' contract.id %}" data-confirm="Xác nhận kích hoạt hợp đồng {{ contract.code }}? Phòng sẽ chuyển sang Đang thuê (hoặc Đã đặt nếu chưa đến ngày bắt đầu)." data-confirm-ok="Kích hoạt">
       {% csrf_token %}
       <button class="btn primary" type="submit">Kích hoạt hợp đồng</button>
     </form>
     {% endif %}
     {% if contract.status == 'active' %}
-    <form method="post" action="{% url 'contract-terminate' contract.id %}" onsubmit="return confirm('Xác nhận chấm dứt/thanh lý hợp đồng {{ contract.code }}?');">
-      {% csrf_token %}
-      <button class="btn" type="submit" style="color:var(--orange);border-color:var(--orange);">Chấm dứt / Thanh lý</button>
-    </form>
+    <a class="btn" href="#tra-phong">Trả phòng / Thanh lý</a>
     {% endif %}
     {% if contract.status == 'draft' or contract.status == 'active' %}
-    <form method="post" action="{% url 'contract-cancel' contract.id %}" onsubmit="return confirm('Bạn có chắc chắn muốn hủy hợp đồng {{ contract.code }}?');">
+    <form method="post" action="{% url 'contract-cancel' contract.id %}" data-confirm="Bạn có chắc chắn muốn hủy hợp đồng {{ contract.code }}?" data-confirm-danger data-confirm-ok="Hủy hợp đồng">
       {% csrf_token %}
       <button class="btn" type="submit" style="color:var(--red);border-color:var(--red);">Hủy hợp đồng</button>
     </form>
@@ -33,46 +36,184 @@
   </div>
 </div>
 
-<section class="two-columns" style="margin-bottom:20px;">
-  <article class="panel">
-    <div class="panel-heading">
-      <h2>Thông tin hợp đồng</h2>
-      <span class="badge">{{ contract.get_status_display }}</span>
+<div class="contract-overview">
+  <section class="panel contract-section">
+    <h2><i data-lucide="file-text"></i>Thông tin cơ bản</h2>
+    <div class="contract-info-grid">
+      <div class="contract-info-item"><span>Mã hợp đồng</span><strong>{{ contract.code }}</strong></div>
+      <div class="contract-info-item"><span>Trạng thái</span><strong><span class="badge contract-status contract-status-{{ contract.status }}">{{ contract.get_status_display }}</span></strong></div>
     </div>
-    <div class="detail-grid">
-      <div><span>Mã hợp đồng</span><strong>{{ contract.code }}</strong></div>
-      <div><span>Phòng</span><strong>{{ contract.room.number }} ({{ contract.room.building.name }})</strong></div>
-      <div><span>Khách đại diện</span><strong><a href="{% url 'tenant-detail' contract.representative.id %}" style="color:var(--primary);text-decoration:none;">{{ contract.representative.full_name }}</a></strong></div>
-      <div><span>Số điện thoại</span><strong>{{ contract.representative.phone }}</strong></div>
-      <div><span>Ngày bắt đầu</span><strong>{{ contract.start_date|date:"d/m/Y" }}</strong></div>
-      <div><span>Ngày kết thúc</span><strong>{{ contract.end_date|date:"d/m/Y" }}</strong></div>
-      <div><span>Giá thuê hằng tháng</span><strong>{{ contract.monthly_rent|vnd }} đ</strong></div>
-      <div><span>Tiền đặt cọc</span><strong>{{ contract.deposit_amount|vnd }} đ</strong></div>
-      <div><span>Ngày lập HĐơn / Hạn trả</span><strong>Ngày {{ contract.billing_day }} / Ngày {{ contract.due_day }}</strong></div>
-      <div><span>Trạng thái phòng</span><strong>{{ contract.room.get_status_display }}</strong></div>
-    </div>
-    {% if contract.notes %}
-    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0;">
-    <div>
-      <span class="muted">Ghi chú hợp đồng:</span>
-      <p style="margin:6px 0 0;white-space:pre-line;">{{ contract.notes }}</p>
-    </div>
-    {% endif %}
-  </article>
+  </section>
 
+  <section class="panel contract-section">
+    <h2><i data-lucide="building-2"></i>Thông tin bất động sản</h2>
+    <div class="contract-info-grid">
+      <div class="contract-info-item"><span>Phòng</span><strong>{{ contract.room.number }}</strong></div>
+      <div class="contract-info-item"><span>Tòa nhà</span><strong>{{ contract.room.building.name }}</strong></div>
+      <div class="contract-info-item"><span>Trạng thái phòng</span><strong>{{ contract.room.get_status_display }}</strong></div>
+    </div>
+  </section>
+
+  <section class="panel contract-section">
+    <h2><i data-lucide="users"></i>Khách thuê</h2>
+    <div class="contract-tenant-list">
+      <div class="contract-tenant-item">
+        <i data-lucide="user-round"></i>
+        <div><a href="{% url 'tenant-detail' contract.representative.id %}">{{ contract.representative.full_name }}</a><small>{{ contract.representative.phone }}</small></div>
+        <span class="contract-tenant-role">Người đại diện</span>
+      </div>
+      {% for m in members %}
+      <div class="contract-tenant-item">
+        <i data-lucide="user-round"></i>
+        <div><a href="{% url 'tenant-detail' m.tenant.id %}">{{ m.tenant.full_name }}</a><small>{{ m.tenant.phone }}</small></div>
+        <span class="contract-tenant-role">Người ở cùng</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel contract-section">
+    <h2><i data-lucide="calendar-days"></i>Thời hạn hợp đồng</h2>
+    <div class="contract-info-grid">
+      <div class="contract-info-item"><span>Ngày bắt đầu</span><strong>{{ contract.start_date|date:"d/m/Y" }}</strong></div>
+      <div class="contract-info-item"><span>Ngày kết thúc</span><strong>{{ contract.end_date|date:"d/m/Y" }}</strong></div>
+      {% if contract.move_out_date %}<div class="contract-info-item"><span>Ngày trả phòng thực tế</span><strong>{{ contract.move_out_date|date:"d/m/Y" }}</strong></div>{% endif %}
+    </div>
+  </section>
+
+  <section class="panel contract-section">
+    <h2><i data-lucide="wallet-cards"></i>Giá cả và thanh toán</h2>
+    <div class="contract-price-grid">
+      <div class="contract-price-card contract-price-rent"><span>Giá thuê</span><strong>{{ contract.monthly_rent|vnd }} đ</strong><small>/ tháng</small></div>
+      <div class="contract-price-card contract-price-deposit"><span>Tiền đặt cọc</span><strong>{{ contract.deposit_amount|vnd }} đ</strong></div>
+      <div class="contract-price-card contract-price-due"><span>Lịch thanh toán</span><strong>Ngày {{ contract.due_day }}</strong><small>Lập hóa đơn ngày {{ contract.billing_day }} hằng tháng</small></div>
+    </div>
+  </section>
+
+  <section class="panel contract-section">
+    <h2><i data-lucide="zap"></i>Dịch vụ áp dụng</h2>
+    {% if meter_prices %}<p class="meter-price-note"><i data-lucide="gauge"></i><span>{% for srv in meter_prices %}<strong>{{ srv.name }}</strong> {{ srv.unit_price|vnd }} đ/{{ srv.unit_display }}{% if srv.own %} (giá riêng){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}: tính theo chỉ số đồng hồ.</span></p>{% endif %}
+    {% if contract_services %}
+    <div class="contract-service-list">
+      {% for cs in contract_services %}
+      <div class="contract-service-item">
+        <div><strong>{{ cs.service.name }}</strong><small>{{ cs.service.get_unit_display }} · Số lượng {{ cs.quantity }}</small></div>
+        <div class="contract-service-value"><strong>{{ cs.unit_price|vnd }} đ</strong><small>{% if cs.is_active %}Đang áp dụng{% else %}Tạm ngưng{% endif %}</small></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted contract-empty">Chưa gắn dịch vụ khác (Internet, giữ xe, rác…).</p>
+    {% endif %}
+  </section>
+
+  <section class="panel contract-section">
+    <h2><i data-lucide="scroll-text"></i>Điều khoản hợp đồng</h2>
+    <div class="contract-notes">{% if contract.terms %}{{ contract.terms }}{% else %}<span class="muted">Chưa có điều khoản.</span>{% endif %}</div>
+  </section>
+
+  <section class="panel contract-section">
+    <h2><i data-lucide="notebook-pen"></i>Ghi chú</h2>
+    <div class="contract-notes">{% if contract.notes %}{{ contract.notes }}{% else %}<span class="muted">Chưa có ghi chú.</span>{% endif %}</div>
+  </section>
+
+  <section class="panel contract-section">
+    <h2><i data-lucide="history"></i>Thông tin khác</h2>
+    <div class="contract-info-grid">
+      <div class="contract-info-item"><span>Ngày tạo</span><strong>{{ contract.created_at|date:"d/m/Y H:i" }}</strong></div>
+      <div class="contract-info-item"><span>Cập nhật gần nhất</span><strong>{{ contract.updated_at|date:"d/m/Y H:i" }}</strong></div>
+    </div>
+  </section>
+</div>
+
+<section class="two-columns contract-management" style="margin-bottom:20px;">
   <article class="panel">
     <h2>Gia hạn hợp đồng</h2>
     {% if contract.status == 'active' or contract.status == 'expired' %}
-    <p class="muted" style="margin-top:0;">Gia hạn thời gian thuê cho hợp đồng <strong>{{ contract.code }}</strong> (hiện kết thúc ngày {{ contract.end_date|date:"d/m/Y" }}).</p>
-    <form method="post" action="{% url 'contract-renew' contract.id %}" onsubmit="return confirm('Xác nhận gia hạn hợp đồng {{ contract.code }}?');">
+    <p class="muted action-form-intro">Gia hạn thời gian thuê cho hợp đồng <strong>{{ contract.code }}</strong> (hiện kết thúc ngày {{ contract.end_date|date:"d/m/Y" }}).</p>
+    <form method="post" action="{% url 'contract-renew' contract.id %}" data-confirm="Xác nhận gia hạn hợp đồng {{ contract.code }}?" data-confirm-ok="Gia hạn">
       {% csrf_token %}
-      {{ renew_form.as_p }}
-      <div class="actions">
+      <div class="action-form-grid">
+        <div class="action-form-field">
+          <label for="{{ renew_form.new_end_date.id_for_label }}">Ngày kết thúc mới</label>
+          {{ renew_form.new_end_date }}
+          {% for error in renew_form.new_end_date.errors %}<small class="error">{{ error }}</small>{% endfor %}
+        </div>
+        <div class="action-form-field">
+          <label for="{{ renew_form.new_monthly_rent.id_for_label }}">Giá thuê mới (VNĐ/tháng)</label>
+          {{ renew_form.new_monthly_rent }}
+          <small>Để trống: giữ giá {{ contract.monthly_rent|vnd }} đ</small>
+        </div>
+        <div class="action-form-field action-form-wide">
+          <label for="{{ renew_form.notes.id_for_label }}">Ghi chú gia hạn</label>
+          {{ renew_form.notes }}
+        </div>
+      </div>
+      <div class="action-form-actions">
         <button class="btn primary" type="submit">Xác nhận gia hạn</button>
       </div>
     </form>
     {% else %}
     <p class="muted">Chỉ hợp đồng đang hiệu lực hoặc hết hạn mới có thể gia hạn.</p>
+    {% endif %}
+  </article>
+  <article class="panel" id="tra-phong">
+    <h2>Trả phòng / Thanh lý</h2>
+    {% if contract.status == 'active' %}
+    <p class="muted action-form-intro">Chốt ngày trả phòng và chỉ số điện nước. Phòng được dọn dẹp <strong>{{ cleaning_days }} ngày</strong> trước khi nhận khách mới.</p>
+    <form method="post" action="{% url 'contract-terminate' contract.id %}" class="terminate-form" data-cleaning-days="{{ cleaning_days }}" data-confirm="Xác nhận thanh lý hợp đồng {{ contract.code }}?" data-confirm-danger data-confirm-ok="Thanh lý">
+      {% csrf_token %}
+      <div class="action-form-grid">
+        <div class="action-form-field">
+          <label for="{{ terminate_form.move_out_date.id_for_label }}">Ngày trả phòng</label>
+          {{ terminate_form.move_out_date }}
+          <small id="ready-date-hint"></small>
+        </div>
+        <div class="action-form-field">
+          <label for="{{ terminate_form.due_date.id_for_label }}">Hạn thanh toán tất toán</label>
+          {{ terminate_form.due_date }}
+          <small>Để trống: lấy ngày trả phòng</small>
+        </div>
+        <div class="action-form-field">
+          <label for="{{ terminate_form.electricity_end.id_for_label }}">Chỉ số điện chốt (kWh)</label>
+          {{ terminate_form.electricity_end }}
+          {% if electricity_start is not None %}<small>Đầu kỳ: {{ electricity_start|floatformat:"-2" }}</small>{% endif %}
+        </div>
+        <div class="action-form-field">
+          <label for="{{ terminate_form.water_end.id_for_label }}">Chỉ số nước chốt (m³)</label>
+          {{ terminate_form.water_end }}
+          {% if water_start is not None %}<small>Đầu kỳ: {{ water_start|floatformat:"-2" }}</small>{% endif %}
+        </div>
+        <div class="action-form-field action-form-wide">
+          <label for="{{ terminate_form.reason.id_for_label }}">Lý do / ghi chú</label>
+          {{ terminate_form.reason }}
+        </div>
+        <label class="action-form-check action-form-wide">{{ terminate_form.settle }}<span>Lập hóa đơn tất toán <small>(tiền phòng tính theo số ngày ở)</small></span></label>
+      </div>
+      <div class="action-form-actions">
+        <button class="btn primary" type="submit">Xác nhận trả phòng</button>
+      </div>
+    </form>
+    <script>
+      (() => {
+        const form = document.querySelector(".terminate-form");
+        const input = form.querySelector("input[name=move_out_date]");
+        const hint = document.getElementById("ready-date-hint");
+        const days = Number(form.dataset.cleaningDays || 0);
+        const update = () => {
+          if (!input.value) { hint.textContent = ""; return; }
+          const d = new Date(input.value + "T00:00:00");
+          d.setDate(d.getDate() + days + 1);
+          hint.textContent = `Nhận khách mới từ ${d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}`;
+        };
+        input.addEventListener("input", update);
+        update();
+      })();
+    </script>
+    {% elif contract.move_out_date %}
+    <p class="muted">Khách đã trả phòng ngày <strong>{{ contract.move_out_date|date:"d/m/Y" }}</strong>.</p>
+    {% else %}
+    <p class="muted">Chỉ hợp đồng đang hiệu lực mới có thể trả phòng / thanh lý.</p>
     {% endif %}
   </article>
 </section>
@@ -103,7 +244,7 @@
             <td>{{ m.joined_date|date:"d/m/Y" }}</td>
             <td>{% if m.left_date %}{{ m.left_date|date:"d/m/Y" }}{% else %}Đang ở{% endif %}</td>
             <td>
-              <form method="post" action="{% url 'contract-member-remove' contract.id m.id %}" onsubmit="return confirm('Xóa {{ m.tenant.full_name }} khỏi danh sách người ở cùng?');" style="display:inline;">
+              <form method="post" action="{% url 'contract-member-remove' contract.id m.id %}" data-confirm="Xóa {{ m.tenant.full_name }} khỏi danh sách người ở cùng?" data-confirm-danger style="display:inline;">
                 {% csrf_token %}
                 <button class="btn compact" type="submit" style="color:var(--red);">Xóa</button>
               </form>
@@ -135,6 +276,7 @@
       <h2>Dịch vụ áp dụng trong hợp đồng ({{ contract_services|length }})</h2>
       <a class="btn compact" href="{% url 'services' %}">Danh mục dịch vụ</a>
     </div>
+    {% if meter_prices %}<p class="meter-price-note"><i data-lucide="gauge"></i><span>{% for srv in meter_prices %}<strong>{{ srv.name }}</strong> {{ srv.unit_price|vnd }} đ/{{ srv.unit_display }}{% if srv.own %} (giá riêng){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}: tính theo chỉ số đồng hồ.</span></p>{% endif %}
     <div class="table-wrap">
       <table>
         <thead>
@@ -156,14 +298,14 @@
             <td>{{ cs.quantity }}</td>
             <td>{{ cs.is_active|yesno:"Đang áp dụng,Tạm ngưng" }}</td>
             <td>
-              <form method="post" action="{% url 'contract-service-remove' contract.id cs.id %}" onsubmit="return confirm('Gỡ dịch vụ {{ cs.service.name }} khỏi hợp đồng?');" style="display:inline;">
+              <form method="post" action="{% url 'contract-service-remove' contract.id cs.id %}" data-confirm="Gỡ dịch vụ {{ cs.service.name }} khỏi hợp đồng?" data-confirm-danger style="display:inline;">
                 {% csrf_token %}
                 <button class="btn compact" type="submit" style="color:var(--red);">Gỡ</button>
               </form>
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="6">Chưa gắn dịch vụ riêng. Điện/nước sẽ tự lấy theo bảng giá chung nếu có chỉ số.</td></tr>
+          <tr><td colspan="6">Chưa gắn dịch vụ khác (Internet, giữ xe, rác…).</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -172,10 +314,27 @@
 
   <article class="panel">
     <h2>Gắn / Cập nhật dịch vụ hợp đồng</h2>
+    <p class="muted action-form-intro">Chọn lại dịch vụ đã gắn để sửa giá hoặc số lượng. Điện, nước không cần gắn.</p>
     <form method="post" action="{% url 'contract-service-add' contract.id %}">
       {% csrf_token %}
-      {{ service_form.as_p }}
-      <div class="actions">
+      <div class="action-form-grid">
+        <div class="action-form-field action-form-wide">
+          <label for="{{ service_form.service.id_for_label }}">Dịch vụ</label>
+          {{ service_form.service }}
+        </div>
+        <div class="action-form-field">
+          <label for="{{ service_form.unit_price.id_for_label }}">Đơn giá áp dụng (VNĐ)</label>
+          {{ service_form.unit_price }}
+          <small>Để trống: lấy giá trong danh mục</small>
+        </div>
+        <div class="action-form-field">
+          <label for="{{ service_form.quantity.id_for_label }}">Số lượng</label>
+          {{ service_form.quantity }}
+          <small>Theo người: để 1 thì tự lấy số người ở</small>
+        </div>
+        <label class="action-form-check action-form-wide">{{ service_form.is_active }}<span>Đang áp dụng <small>(bỏ chọn để tạm ngưng tính tiền)</small></span></label>
+      </div>
+      <div class="action-form-actions">
         <button class="btn primary" type="submit">Lưu dịch vụ hợp đồng</button>
       </div>
     </form>
@@ -222,4 +381,5 @@
     </table>
   </div>
 </section>
+</div>
 {% endblock %}

@@ -406,6 +406,13 @@
   --summary-line: var(--admin-danger-line);
   --summary-ink: var(--admin-danger-ink);
 }
+.management-app main.content :is(.map-stat.cleaning, .map-room.cleaning, .building-badges .cleaning) {
+  --summary-bg: var(--admin-cyan-bg);
+  --summary-line: var(--admin-cyan-line);
+  --summary-ink: var(--admin-cyan-ink);
+}
+.management-app main.content .map-legend .cleaning { background: var(--admin-cyan-ink); }
+.management-app main.content .badge-room-cleaning { background: var(--admin-cyan-bg); border-color: var(--admin-cyan-line); color: var(--admin-cyan-ink); }
 .management-app main.content .amenity-summary {
   --summary-bg: var(--admin-cyan-bg);
   --summary-line: var(--admin-cyan-line);

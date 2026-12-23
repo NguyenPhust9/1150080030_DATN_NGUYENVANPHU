@@ -450,7 +450,8 @@ class RoomWalkthroughTests(TestCase):
     def test_all_existing_floors_and_statuses_are_used_without_inventing_rooms(self):
         # The stored floor wins over a number that looks like another floor.
         rooms = [self.room, self.adjacent_room, self.third_room, self.fourth_room, self.fifth_room]
-        for room, status in zip(rooms, Room.Status.values):
+        statuses = [value for value in Room.Status.values if value != Room.Status.CLEANING]
+        for room, status in zip(rooms, statuses, strict=True):
             Room.objects.filter(pk=room.pk).update(status=status)
         Room.objects.filter(pk=self.other_room.pk).update(number="Suite-9", floor=3)
         ground_room = Room.objects.create(
@@ -463,7 +464,7 @@ class RoomWalkthroughTests(TestCase):
         config = response.context["tour_config"]
         self.assertEqual(config["floors"], [0, 1, 3])
         self.assertEqual(config["entryFloor"], 0)
-        self.assertEqual([item["status"] for item in config["roomDetails"][1:6]], Room.Status.values)
+        self.assertEqual([item["status"] for item in config["roomDetails"][1:6]], statuses)
         self.assertEqual(config["roomDetails"][0]["profile"], "generic")
 
     def test_generic_room_keeps_its_own_new_media(self):

@@ -1,7 +1,8 @@
 import calendar
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum
@@ -63,11 +64,12 @@ def activate_contract(contract: Contract) -> Contract:
     contract.status = Contract.Status.ACTIVE
     contract.full_clean()
     contract.save(update_fields=("status", "updated_at"))
-    Room.objects.filter(pk=contract.room_id).update(status=Room.Status.OCCUPIED)
+    sync_room_statuses(room_ids=[contract.room_id])
     if contract.representative_id:
         Tenant.objects.filter(pk=contract.representative_id, owner__isnull=True).update(
             owner_id=contract.room.building.owner_id
         )
+    attach_air_conditioner_fee(contract)
     return contract
 
 
@@ -94,27 +96,95 @@ def renew_contract(
     contract.status = Contract.Status.ACTIVE
     contract.full_clean()
     contract.save(update_fields=("end_date", "monthly_rent", "notes", "status", "updated_at"))
-    Room.objects.filter(pk=contract.room_id).update(status=Room.Status.OCCUPIED)
+    sync_room_statuses(room_ids=[contract.room_id])
     return contract
 
 
 @transaction.atomic
-def terminate_contract(contract: Contract, reason: str = "") -> Contract:
-    contract = Contract.objects.select_for_update().get(pk=contract.pk)
+def terminate_contract(
+    contract: Contract,
+    reason: str = "",
+    move_out_date: date | None = None,
+    *,
+    electricity_end: Decimal | None = None,
+    water_end: Decimal | None = None,
+    settle: bool = False,
+    due_date: date | None = None,
+    created_by=None,
+) -> Contract:
+    """Chấm dứt/thanh lý hợp đồng.
+
+    - Ghi ngày trả phòng thực tế (mặc định hôm nay).
+    - Chốt chỉ số điện nước của hợp đồng tại ngày trả phòng (nếu nhập).
+    - ``settle=True``: lập hóa đơn tất toán cho tháng trả phòng, tiền phòng tính theo số ngày ở.
+    - Phòng chuyển sang "Đang dọn dẹp" trong số ngày dọn phòng của tòa nhà.
+    """
+    contract = (
+        Contract.objects.select_for_update()
+        .select_related("room__building", "representative")
+        .get(pk=contract.pk)
+    )
     Room.objects.select_for_update().get(pk=contract.room_id)
     if contract.status != Contract.Status.ACTIVE:
         raise ValidationError("Chỉ có thể chấm dứt hợp đồng đang hiệu lực.")
+    move_out_date = move_out_date or timezone.localdate()
+    if move_out_date < contract.start_date:
+        raise ValidationError({"move_out_date": "Ngày trả phòng không được trước ngày bắt đầu hợp đồng."})
+    contract.move_out_date = move_out_date
+    conflict = contract.room_conflict_message()
+    if conflict:
+        raise ValidationError({"move_out_date": conflict})
+    contract.save(update_fields=("move_out_date", "updated_at"))
+
+    period = move_out_date.replace(day=1)
+    for meter_type, end_value in (
+        (MeterReading.MeterType.ELECTRICITY, electricity_end),
+        (MeterReading.MeterType.WATER, water_end),
+    ):
+        if end_value is not None:
+            record_contract_meter_reading(contract, meter_type, period, end_value, recorded_by=created_by)
+
+    notices = []
+    if settle:
+        replaced_reason = f"Thay bằng hóa đơn tất toán khi trả phòng ngày {move_out_date:%d/%m/%Y}."
+        # Hóa đơn các kỳ sau tháng trả phòng: hủy nếu chưa thu tiền, nếu đã thu thì nhắc hoàn tiền.
+        for later in contract.invoices.filter(period__gt=period).exclude(status=Invoice.Status.CANCELLED).order_by("period"):
+            if later.paid_amount > 0:
+                notices.append(
+                    f"Hóa đơn {later.code} kỳ {later.period:%m/%Y} (sau tháng trả phòng) đã thu "
+                    f"{later.paid_amount:,.0f} đ, cần xem xét hoàn tiền cho khách."
+                )
+            else:
+                cancel_invoice(later, reason=f"Khách đã trả phòng ngày {move_out_date:%d/%m/%Y}.")
+                notices.append(f"Đã hủy hóa đơn {later.code} kỳ {later.period:%m/%Y} vì sau tháng trả phòng.")
+        existing = (
+            contract.invoices.filter(period=period).exclude(status=Invoice.Status.CANCELLED).first()
+        )
+        if existing and existing.paid_amount > 0:
+            notices.append(
+                f"Kỳ {period:%m/%Y} đã có hóa đơn {existing.code} và khách đã thanh toán "
+                f"{existing.paid_amount:,.0f} đ, nên không lập hóa đơn tất toán."
+            )
+        else:
+            if existing:
+                cancel_invoice(existing, reason=replaced_reason)
+                notices.append(f"Đã hủy hóa đơn {existing.code} (chưa thu tiền) để thay bằng hóa đơn tất toán.")
+            settlement = create_monthly_invoice(
+                contract,
+                period,
+                due_date or move_out_date,
+                status=Invoice.Status.ISSUED,
+                notes=f"Hóa đơn tất toán khi trả phòng ngày {move_out_date:%d/%m/%Y}.",
+                created_by=created_by,
+            )
+            notices.append(f"Đã lập hóa đơn tất toán {settlement.code}: {settlement.total_amount:,.0f} đ.")
+
     contract.status = Contract.Status.TERMINATED
-    if reason:
-        contract.notes = f"{contract.notes}\n[Chấm dứt]: {reason}".strip()
+    note = f"[Chấm dứt, trả phòng {move_out_date:%d/%m/%Y}]"
+    contract.notes = f"{contract.notes}\n{note}: {reason}".strip() if reason else f"{contract.notes}\n{note}".strip()
     contract.save(update_fields=("status", "notes", "updated_at"))
-    has_other_contract = (
-        Contract.objects.filter(room_id=contract.room_id, status=Contract.Status.ACTIVE)
-        .exclude(pk=contract.pk)
-        .exists()
-    )
-    if not has_other_contract:
-        Room.objects.filter(pk=contract.room_id).update(status=Room.Status.AVAILABLE)
+    sync_room_statuses(room_ids=[contract.room_id], release=True)
+    contract.settlement_notices = notices
     return contract
 
 
@@ -131,19 +201,13 @@ def cancel_contract(contract: Contract, reason: str = "") -> Contract:
         raise ValidationError(
             "Hợp đồng đang hiệu lực đã phát sinh hóa đơn, vui lòng sử dụng chức năng chấm dứt hợp đồng."
         )
+    was_active = contract.status == Contract.Status.ACTIVE
     contract.status = Contract.Status.CANCELLED
     if reason:
         contract.notes = f"{contract.notes}\n[Hủy]: {reason}".strip()
     contract.save(update_fields=("status", "notes", "updated_at"))
-    has_other_contract = (
-        Contract.objects.filter(room_id=contract.room_id, status=Contract.Status.ACTIVE)
-        .exclude(pk=contract.pk)
-        .exists()
-    )
-    if not has_other_contract:
-        Room.objects.filter(pk=contract.room_id, status=Room.Status.OCCUPIED).update(
-            status=Room.Status.AVAILABLE
-        )
+    if was_active:
+        sync_room_statuses(room_ids=[contract.room_id], release=True)
     return contract
 
 
@@ -232,13 +296,242 @@ def remove_contract_service(contract: Contract, contract_service_id) -> None:
     cs.delete()
 
 
-def get_previous_meter_reading_value(room: Room, meter_type: str, period: date) -> Decimal:
-    prev = (
-        MeterReading.objects.filter(room=room, meter_type=meter_type, period__lt=period)
-        .order_by("-period", "-recorded_at")
+AIR_CONDITIONER_AMENITY = "Máy lạnh"
+AIR_CONDITIONER_FEE_SERVICE = "Phí máy lạnh"
+
+
+def get_air_conditioner_fee_service(owner_id) -> Service | None:
+    return (
+        Service.objects.filter(name=AIR_CONDITIONER_FEE_SERVICE, is_active=True)
+        .filter(Q(owner_id=owner_id) | Q(owner__isnull=True))
+        .order_by("-owner_id")
         .first()
     )
+
+
+def attach_air_conditioner_fee(contract: Contract) -> ContractService | None:
+    """Gắn "Phí máy lạnh" cho hợp đồng nếu phòng có tiện nghi máy lạnh.
+
+    Không ghi đè nếu hợp đồng đã có dịch vụ này (giữ đơn giá/trạng thái đã chỉnh tay).
+    """
+    if contract.status in {Contract.Status.TERMINATED, Contract.Status.CANCELLED}:
+        return None
+    room = contract.room
+    if not room.amenities.filter(name=AIR_CONDITIONER_AMENITY).exists():
+        return None
+    service = get_air_conditioner_fee_service(room.building.owner_id)
+    if service is None:
+        return None
+    cs, _ = ContractService.objects.get_or_create(
+        contract=contract,
+        service=service,
+        defaults={"unit_price": service.unit_price, "quantity": Decimal("1")},
+    )
+    return cs
+
+
+def get_previous_meter_reading_value(room, meter_type: str, period: date | None, contract: Contract | None = None) -> Decimal:
+    """Chỉ số cuối gần nhất trước kỳ ``period`` của phòng.
+
+    Trong tháng đổi khách, hợp đồng mới lấy chỉ số chốt của hợp đồng cũ cùng tháng
+    (đồng hồ chỉ tăng nên chỉ số lớn nhất là chỉ số mới nhất).
+    """
+    prev = find_previous_meter_reading(room, meter_type, period, contract)
     return prev.current_value if prev else Decimal("0.00")
+
+
+INITIAL_METER_FIELDS = {
+    MeterReading.MeterType.ELECTRICITY: "initial_electricity",
+    MeterReading.MeterType.WATER: "initial_water",
+}
+
+
+def find_previous_meter_reading(room, meter_type: str, period: date | None, contract: Contract | None = None):
+    if contract is not None and period is not None:
+        initial = getattr(contract, INITIAL_METER_FIELDS.get(meter_type, ""), None)
+        if initial is not None and not MeterReading.objects.filter(
+            contract=contract, meter_type=meter_type, period__lt=period
+        ).exists():
+            # Kỳ đầu tiên của hợp đồng: dùng chỉ số ghi khi khách nhận phòng.
+            reading = MeterReading(
+                room_id=contract.room_id, contract=contract, meter_type=meter_type,
+                period=contract.start_date.replace(day=1), previous_value=initial, current_value=initial,
+            )
+            reading.is_initial = True
+            return reading
+    readings = MeterReading.objects.filter(room=room, meter_type=meter_type)
+    if period is not None:
+        before = Q(period__lt=period)
+        if contract is not None:
+            before |= Q(period=period, contract__isnull=False, contract__start_date__lt=contract.start_date)
+        readings = readings.filter(before)
+    return readings.order_by("-period", "-current_value", "-recorded_at").first()
+
+
+def find_meter_reading(contract: Contract, meter_type: str, period: date) -> MeterReading | None:
+    """Chỉ số của hợp đồng trong kỳ; chấp nhận bản ghi cũ chưa gắn hợp đồng nếu phòng chỉ có một khách."""
+    reading = MeterReading.objects.filter(contract=contract, meter_type=meter_type, period=period).first()
+    if reading is None:
+        reading = MeterReading.objects.filter(
+            room_id=contract.room_id, contract__isnull=True, meter_type=meter_type, period=period
+        ).first()
+    return reading
+
+
+def record_contract_meter_reading(
+    contract: Contract,
+    meter_type: str,
+    period: date,
+    current_value: Decimal,
+    *,
+    previous_value: Decimal | None = None,
+    recorded_by=None,
+) -> MeterReading:
+    """Ghi/cập nhật chỉ số của hợp đồng trong kỳ (dùng khi chốt chỉ số trả phòng hoặc lập hóa đơn)."""
+    reading = find_meter_reading(contract, meter_type, period)
+    if previous_value is None:
+        previous_value = (
+            reading.previous_value if reading
+            else get_previous_meter_reading_value(contract.room_id, meter_type, period, contract)
+        )
+    label = MeterReading.MeterType(meter_type).label
+    if current_value < previous_value:
+        raise ValidationError(
+            f"Chỉ số {label.lower()} chốt ({current_value:,.0f}) nhỏ hơn chỉ số đầu kỳ ({previous_value:,.0f})."
+        )
+    if reading is None:
+        return MeterReading.objects.create(
+            room_id=contract.room_id,
+            contract=contract,
+            meter_type=meter_type,
+            period=period,
+            previous_value=previous_value,
+            current_value=current_value,
+            recorded_by=recorded_by or contract.room.building.owner,
+        )
+    reading.contract = contract
+    reading.previous_value = previous_value
+    reading.current_value = current_value
+    reading.save(update_fields=("contract", "previous_value", "current_value", "updated_at"))
+    return reading
+
+
+def period_bounds(period: date) -> tuple[date, date]:
+    start = period.replace(day=1)
+    return start, start.replace(day=calendar.monthrange(start.year, start.month)[1])
+
+
+def prorated_rent(contract: Contract, period: date) -> tuple[Decimal, str]:
+    """Tiền phòng của kỳ: đủ tháng hoặc chia theo số ngày ở (làm tròn đến 1.000 đ)."""
+    period_start, period_end = period_bounds(period)
+    days_in_month = (period_end - period_start).days + 1
+    days = contract.occupied_days(period_start, period_end)
+    month = f"{period_start:%m/%Y}"
+    if days <= 0:
+        raise ValidationError(f"Kỳ {month} nằm ngoài thời gian thuê của hợp đồng {contract.code}.")
+    if days >= days_in_month:
+        return contract.monthly_rent, f"Tiền phòng tháng {month}"
+    amount = (contract.monthly_rent * days / days_in_month / 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * 1000
+    first = max(contract.start_date, period_start)
+    last = min(contract.effective_end_date, period_end)
+    return amount, f"Tiền phòng tháng {month} ({days}/{days_in_month} ngày: {first:%d/%m}–{last:%d/%m})"
+
+
+def _computed_room_status(room: Room, contracts, today: date) -> tuple[str, date | None]:
+    """Trạng thái phòng theo hợp đồng: Đang thuê > Đang dọn dẹp > Đã đặt > Còn trống."""
+    cleaning = timedelta(days=room.building.cleaning_days)
+    occupied = False
+    cleaning_until = None
+    reserved_from = None
+    for c in contracts:
+        if c.move_out_date is None:
+            if c.status != Contract.Status.ACTIVE:
+                continue
+            if c.start_date <= today:
+                occupied = True
+            else:
+                reserved_from = min(reserved_from or c.start_date, c.start_date)
+        elif c.start_date <= today < c.move_out_date:
+            occupied = True
+        elif c.move_out_date <= today <= c.move_out_date + cleaning:
+            cleaning_until = max(cleaning_until or today, c.move_out_date + cleaning)
+        elif today < c.start_date and c.status == Contract.Status.ACTIVE:
+            reserved_from = min(reserved_from or c.start_date, c.start_date)
+    if occupied:
+        return Room.Status.OCCUPIED, None
+    if cleaning_until:
+        return Room.Status.CLEANING, cleaning_until
+    if reserved_from:
+        return Room.Status.RESERVED, reserved_from
+    return Room.Status.AVAILABLE, None
+
+
+def _turnover_contracts(today: date):
+    return Contract.objects.filter(
+        Q(status=Contract.Status.ACTIVE)
+        | Q(
+            status__in=(Contract.Status.TERMINATED, Contract.Status.EXPIRED),
+            move_out_date__gte=today - timedelta(days=366),
+        )
+    )
+
+
+def sync_room_statuses(room_ids=None, today: date | None = None, release: bool = False) -> int:
+    """Cập nhật trạng thái phòng theo hợp đồng và ngày hiện tại. Trả về số phòng đã đổi.
+
+    Trạng thái chỉnh tay "Bảo trì"/"Ngừng sử dụng" được giữ, trừ khi phòng đang có khách ở.
+    "Đã đặt" chỉnh tay chỉ được bỏ khi ``release=True`` (vừa hủy/chấm dứt hợp đồng).
+    """
+    today = today or timezone.localdate()
+    rooms = Room.objects.select_related("building")
+    contracts = _turnover_contracts(today)
+    if room_ids is not None:
+        rooms = rooms.filter(pk__in=room_ids)
+        contracts = contracts.filter(room_id__in=room_ids)
+    by_room = {}
+    for contract in contracts.only("id", "room_id", "status", "start_date", "end_date", "move_out_date"):
+        by_room.setdefault(contract.room_id, []).append(contract)
+    changed = []
+    manual = {Room.Status.MAINTENANCE, Room.Status.INACTIVE}
+    for room in rooms:
+        computed, _ = _computed_room_status(room, by_room.get(room.id, []), today)
+        current = room.status
+        if computed == Room.Status.OCCUPIED:
+            new = computed
+        elif current in manual:
+            new = current
+        elif computed in (Room.Status.CLEANING, Room.Status.RESERVED):
+            new = computed
+        elif current in (Room.Status.OCCUPIED, Room.Status.CLEANING) or release:
+            new = Room.Status.AVAILABLE
+        else:
+            new = current
+        if new != current:
+            room.status = new
+            room.updated_at = timezone.now()
+            changed.append(room)
+    if changed:
+        Room.objects.bulk_update(changed, ["status", "updated_at"])
+    return len(changed)
+
+
+def ensure_room_statuses_current(today: date | None = None) -> None:
+    """Đồng bộ trạng thái phòng tối đa một lần mỗi ngày (hết dọn phòng, đến ngày khách mới vào…)."""
+    today = today or timezone.localdate()
+    if cache.add(f"room-status-sync:{today.isoformat()}", True, 60 * 60 * 26):
+        sync_room_statuses(today=today)
+
+
+def room_turnover_info(rooms, today: date | None = None) -> dict:
+    """{room_id: (trạng thái tính theo hợp đồng, ngày liên quan)} để hiển thị "Trống từ"/"Khách vào"."""
+    today = today or timezone.localdate()
+    rooms = list(rooms)
+    by_room = {}
+    for contract in _turnover_contracts(today).filter(room_id__in=[r.id for r in rooms]).only(
+        "id", "room_id", "status", "start_date", "end_date", "move_out_date"
+    ):
+        by_room.setdefault(contract.room_id, []).append(contract)
+    return {room.id: _computed_room_status(room, by_room.get(room.id, []), today) for room in rooms}
 
 
 def _get_contract_occupant_count(contract: Contract, period: date) -> int:
@@ -284,13 +577,9 @@ def create_monthly_invoice(
         .exists()
     ):
         raise ValidationError(f"Hợp đồng {contract.code} đã có hóa đơn cho kỳ {period:%m/%Y}.")
+    rent_amount, rent_description = prorated_rent(contract, period)
 
-    base_code = f"HD-{period:%Y%m}-{str(contract.id)[:8].upper()}"
-    code = base_code
-    suffix = 2
-    while Invoice.objects.filter(code=code).exists():
-        code = f"{base_code}-{suffix}"
-        suffix += 1
+    code = Invoice.next_code()
 
     invoice = Invoice.objects.create(
         code=code,
@@ -303,26 +592,18 @@ def create_monthly_invoice(
         notes=notes,
     )
 
-    # 1. Room rent item
+    # 1. Room rent item (chia theo số ngày ở nếu vào/ra giữa tháng)
     InvoiceItem.objects.create(
         invoice=invoice,
-        description=f"Tiền phòng tháng {period:%m/%Y}",
+        description=rent_description,
         quantity=Decimal("1"),
-        unit_price=contract.monthly_rent,
-        amount=contract.monthly_rent,
+        unit_price=rent_amount,
+        amount=rent_amount,
     )
 
     # 2. Meter readings & ContractService items
-    elec_reading = MeterReading.objects.filter(
-        room=contract.room,
-        meter_type=MeterReading.MeterType.ELECTRICITY,
-        period=period,
-    ).first()
-    water_reading = MeterReading.objects.filter(
-        room=contract.room,
-        meter_type=MeterReading.MeterType.WATER,
-        period=period,
-    ).first()
+    elec_reading = find_meter_reading(contract, MeterReading.MeterType.ELECTRICITY, period)
+    water_reading = find_meter_reading(contract, MeterReading.MeterType.WATER, period)
 
     handled_elec = False
     handled_water = False
@@ -466,6 +747,7 @@ def generate_bulk_invoices(
             start_date__lte=period_end,
             end_date__gte=period,
         )
+        .filter(Q(move_out_date__isnull=True) | Q(move_out_date__gte=period))
         .select_related("room__building", "representative")
     )
     created_invoices = []

@@ -1,0 +1,72 @@
+.management-app main.content .contract-detail-page { max-width: 1180px; margin: 0 auto; }
+.management-app main.content .contract-detail-page .page-actions { gap: 12px; }
+.management-app main.content .contract-overview { display: grid; gap: 16px; margin-bottom: 24px; }
+.management-app main.content .contract-section { padding: 24px; }
+.management-app main.content .contract-section h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; font-size: 18px; }
+.management-app main.content .contract-section h2 svg { width: 20px; height: 20px; color: var(--admin-accent); flex: none; }
+.management-app main.content .contract-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; }
+.management-app main.content .contract-info-item { min-width: 0; }
+.management-app main.content .contract-info-item > span { display: block; margin-bottom: 6px; color: var(--admin-muted); font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.management-app main.content .contract-info-item > strong { display: block; color: var(--admin-text); font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
+.management-app main.content .contract-status { display: inline-block; font-size: 12px; }
+.management-app main.content .contract-detail-page .badge.contract-status.contract-status-active { background: var(--admin-success-bg); color: var(--admin-success-ink); border-color: var(--admin-success-line); }
+.management-app main.content .contract-detail-page .badge.contract-status.contract-status-expired { background: var(--admin-warning-bg); color: var(--admin-warning-ink); border-color: var(--admin-warning-line); }
+.management-app main.content .contract-detail-page .badge.contract-status.contract-status-terminated,
+.management-app main.content .contract-detail-page .badge.contract-status.contract-status-cancelled { background: var(--admin-danger-bg); color: var(--admin-danger-ink); border-color: var(--admin-danger-line); }
+.management-app main.content .contract-tenant-list { display: grid; gap: 8px; }
+.management-app main.content .contract-tenant-item { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-bg); }
+.management-app main.content .contract-tenant-item > svg { width: 18px; height: 18px; color: var(--admin-muted); flex: none; }
+.management-app main.content .contract-tenant-item > div { min-width: 0; flex: 1; }
+.management-app main.content .contract-tenant-item a { color: var(--admin-text); font-weight: 650; text-decoration: none; }
+.management-app main.content .contract-tenant-item a:hover { color: var(--admin-accent); text-decoration: underline; }
+.management-app main.content .contract-tenant-item small { display: block; color: var(--admin-muted); }
+.management-app main.content .contract-tenant-role { padding: 4px 8px; border-radius: 6px; background: var(--admin-info-bg); color: var(--admin-info-ink); font-size: 12px; font-weight: 650; white-space: nowrap; }
+.management-app main.content .contract-price-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.management-app main.content .contract-price-card { min-width: 0; padding: 18px; border: 1px solid var(--admin-info-line); border-radius: 10px; background: var(--admin-soft); }
+.management-app main.content .contract-price-card > span,
+.management-app main.content .contract-price-card > small { display: block; color: var(--admin-info-ink); font-size: 12px; }
+.management-app main.content .contract-price-card > span { font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.management-app main.content .contract-price-card > strong { display: block; margin: 8px 0 2px; color: var(--admin-info-ink); font-size: clamp(16px, 2vw, 22px); overflow-wrap: anywhere; }
+.management-app main.content .contract-price-deposit { background: var(--admin-success-bg); border-color: var(--admin-success-line); }
+.management-app main.content .contract-price-deposit > :is(span, strong, small) { color: var(--admin-success-ink); }
+.management-app main.content .contract-price-due { background: #f5f3ff; border-color: #ddd6fe; }
+.management-app main.content .contract-price-due > :is(span, strong, small) { color: #5b21b6; }
+.management-app main.content .contract-service-list { display: grid; gap: 8px; }
+.management-app main.content .contract-service-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; padding: 12px 14px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-bg); }
+.management-app main.content .contract-service-item > div { min-width: 0; }
+.management-app main.content .contract-service-item strong,
+.management-app main.content .contract-service-item small { display: block; overflow-wrap: anywhere; }
+.management-app main.content .contract-service-item small { color: var(--admin-muted); }
+.management-app main.content .contract-service-value { text-align: right; }
+.management-app main.content .contract-empty { margin: 0; }
+.management-app main.content .contract-notes { padding: 16px; border: 1px solid var(--admin-line); border-radius: 9px; background: var(--admin-bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .management-app main.content .contract-price-grid { grid-template-columns: minmax(0, 1fr); }
+  .management-app main.content .contract-section { padding: 18px; }
+}
+@media (max-width: 520px) {
+  .management-app main.content .contract-info-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .management-app main.content .contract-tenant-item { flex-wrap: wrap; }
+  .management-app main.content .contract-tenant-role { margin-left: 30px; }
+}
+
+/* Form Gia hạn hợp đồng và Trả phòng / Thanh lý */
+.action-form-intro { margin: 0 0 16px; }
+.action-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.action-form-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.action-form-field label { font-size: 13px; font-weight: 600; color: #334155; }
+.action-form-field .form-control, .action-form-field input, .action-form-field textarea { width: 100%; box-sizing: border-box; margin: 0; }
+.action-form-field textarea { min-height: 64px; resize: vertical; }
+.action-form-field small { font-size: 12px; color: #64748b; min-height: 16px; }
+.action-form-field small.error { color: #be123c; }
+.action-form-wide { grid-column: 1 / -1; }
+.action-form-check { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; font-size: 14px; font-weight: 600; color: #334155; cursor: pointer; }
+.action-form-check input { width: 16px; height: 16px; margin: 0; flex: none; }
+.action-form-check small { font-weight: 400; color: #64748b; }
+.action-form-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 640px) { .action-form-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Ghi chú giá điện nước (tính theo chỉ số, giá chung) */
+.meter-price-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 9px 12px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; font-size: 13px; line-height: 1.5; }
+.meter-price-note svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.action-form-field select { width: 100%; box-sizing: border-box; margin: 0; }

@@ -161,7 +161,7 @@
               <a class="btn compact" href="{% url 'account-reset-password' x.id %}">Đặt lại MK</a>
               {% endif %}
               {% if x.can_lock %}
-              <form method="post" action="{% url 'account-toggle-lock' x.id %}" style="display:inline;" onsubmit="return confirm('Bạn có chắc chắn muốn {% if x.is_active %}KHÓA{% else %}MỞ KHÓA{% endif %} tài khoản {{ x.username }}?');">
+              <form method="post" action="{% url 'account-toggle-lock' x.id %}" style="display:inline;" data-confirm="Bạn có chắc chắn muốn {% if x.is_active %}KHÓA{% else %}MỞ KHÓA{% endif %} tài khoản {{ x.username }}?" data-confirm-danger>
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ request.get_full_path }}">
                 <input type="hidden" name="reason" value="{% if x.is_active %}Khóa từ danh sách tài khoản{% else %}Mở khóa từ danh sách tài khoản{% endif %}">
@@ -184,9 +184,9 @@
 {% if page_obj.has_other_pages %}
 <nav class="pagination" aria-label="Phân trang tài khoản">
   {% if page_obj.has_previous %}
-    <a href="?page={{ page_obj.previous_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">← Trước</a>
+    <a href="?page={{ page_obj.previous_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">Trước</a>
   {% else %}
-    <span class="disabled">← Trước</span>
+    <span class="disabled">Trước</span>
   {% endif %}
   {% for page_number in paginator.page_range %}
     {% if page_number == page_obj.number %}
@@ -196,9 +196,9 @@
     {% endif %}
   {% endfor %}
   {% if page_obj.has_next %}
-    <a href="?page={{ page_obj.next_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">Sau →</a>
+    <a href="?page={{ page_obj.next_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">Sau</a>
   {% else %}
-    <span class="disabled">Sau →</span>
+    <span class="disabled">Sau</span>
   {% endif %}
 </nav>
 {% endif %}

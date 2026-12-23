@@ -77,7 +77,7 @@
             <div style="display:flex;gap:6px;">
               <a class="btn compact" href="{% url 'invoice-detail' x.invoice.id %}">Xem HĐơn</a>
               {% if not x.is_void %}
-              <form method="post" action="{% url 'payment-void' x.id %}" onsubmit="return confirm('Xác nhận hủy giao dịch thanh toán {{ x.amount|vnd }} đ?');" style="display:inline;">
+              <form method="post" action="{% url 'payment-void' x.id %}" data-confirm="Xác nhận hủy giao dịch thanh toán {{ x.amount|vnd }} đ?" data-confirm-danger style="display:inline;">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="payments">
                 <input type="hidden" name="reason" value="Hủy giao dịch sai sót">
@@ -96,9 +96,9 @@
 </section>
 {% if page_obj.has_other_pages %}
 <nav class="pagination" aria-label="Phân trang thanh toán">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&method={{ method }}&void={{ void_filter }}&building={{ selected_building }}&year={{ selected_year }}&month={{ selected_month }}">← Trước</a>{% else %}<span class="disabled">← Trước</span>{% endif %}
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&method={{ method }}&void={{ void_filter }}&building={{ selected_building }}&year={{ selected_year }}&month={{ selected_month }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
   {% for page_number in paginator.page_range %}{% if page_number == page_obj.number %}<span class="current">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}&q={{ q|urlencode }}&method={{ method }}&void={{ void_filter }}&building={{ selected_building }}&year={{ selected_year }}&month={{ selected_month }}">{{ page_number }}</a>{% endif %}{% endfor %}
-  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&method={{ method }}&void={{ void_filter }}&building={{ selected_building }}&year={{ selected_year }}&month={{ selected_month }}">Sau →</a>{% else %}<span class="disabled">Sau →</span>{% endif %}
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&method={{ method }}&void={{ void_filter }}&building={{ selected_building }}&year={{ selected_year }}&month={{ selected_month }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}
