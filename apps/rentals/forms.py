@@ -109,6 +109,7 @@ class RoomForm(StyledModelForm):
             "max_occupants",
             "status",
             "amenities",
+            "short_description",
             "description",
         )
 
@@ -116,6 +117,12 @@ class RoomForm(StyledModelForm):
         super().__init__(*args, user=user, **kwargs)
         if user is not None:
             self.fields["building"].queryset = get_accessible_buildings(user)
+        self.fields["short_description"].widget.attrs.update({
+            "maxlength": "220", "placeholder": "VD: Phòng 25m² tầng 3 có ban công, máy lạnh, gần chợ. Phù hợp 1–2 người.",
+        })
+        self.fields["description"].widget.attrs.update({
+            "rows": "9", "placeholder": "Giới thiệu chi tiết: không gian, nội thất, vị trí, chi phí, quy định...",
+        })
 
 
 class TenantForm(StyledModelForm):

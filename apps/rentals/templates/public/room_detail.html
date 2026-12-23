@@ -30,11 +30,12 @@
       <p class="room-location">{{ room.building.name }} · Tầng {{ room.floor }}</p>
       <h1>Phòng {{ room.number }}</h1>
       <p class="detail-address"><i data-lucide="map-pin"></i><span>{{ room.building.address }}</span></p>
+      {% if room.short_description %}<p class="detail-lead">{{ room.short_description }}</p>{% endif %}
       <div class="price-large">{{ room.monthly_rent|vnd }} đ <span>/ tháng</span></div>
       <a class="room-tour-link" href="{% url 'public-room-walkthrough' room.id %}"><i data-lucide="box"></i><span>Xem phòng dưới dạng 3D</span></a>
       <div class="detail-grid"><div><span>Diện tích</span><strong>{{ room.area|default:"Chưa cập nhật" }}{% if room.area %} m²{% endif %}</strong></div><div><span>Số người tối đa</span><strong>{{ room.max_occupants }} người</strong></div><div><span>Tiền cọc</span><strong>{{ room.deposit_amount|vnd }} đ</strong></div><div><span>Trạng thái</span><strong>{{ room.get_status_display }}</strong></div></div>
       <h2>Tiện nghi</h2><div class="amenity-list">{% for item in amenities %}<span><i data-lucide="{{ item.icon }}"></i>{{ item.name }}</span>{% empty %}<span><i data-lucide="circle-ellipsis"></i>Đang cập nhật</span>{% endfor %}</div>
-      {% if room.description %}<h2>Mô tả</h2><p class="detail-description">{{ room.description|linebreaksbr }}</p>{% endif %}
+      {% if room.description %}<h2>Mô tả chi tiết</h2><div class="detail-description">{{ room.description|linebreaks }}</div>{% endif %}
       <div class="contact-card"><span class="contact-avatar">{{ contact.get_full_name|default:contact.username|first|upper }}</span><div class="contact-info"><small>Người liên hệ</small><strong>{{ contact.get_full_name|default:contact.username }}</strong><span>{{ contact.get_role_display }}</span></div><div class="contact-actions"><a class="btn primary" href="tel:0902966704"><i data-lucide="phone"></i> Gọi 0902966704</a><a class="btn" href="mailto:1150080030@sv.hcmunre.edu.vn"><i data-lucide="mail"></i> 1150080030@sv.hcmunre.edu.vn</a></div></div>
       <section class="viewing-box" id="dat-lich">
         <div class="viewing-head"><i data-lucide="calendar-check"></i><div><h2>Đặt lịch xem phòng</h2><p>Để lại thông tin, chúng tôi sẽ gọi lại xác nhận giờ hẹn. Miễn phí, không cần tài khoản.</p></div></div>

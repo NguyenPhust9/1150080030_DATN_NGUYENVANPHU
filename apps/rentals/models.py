@@ -75,7 +75,11 @@ class Room(UUIDTimeStampedModel):
     max_occupants = models.PositiveSmallIntegerField("số người tối đa", default=2)
     status = models.CharField("trạng thái", max_length=20, choices=Status.choices, default=Status.AVAILABLE, db_index=True)
     amenities = models.ManyToManyField(Amenity, blank=True, related_name="rooms", verbose_name="tiện nghi")
-    description = models.TextField("mô tả", blank=True)
+    short_description = models.CharField(
+        "mô tả ngắn", max_length=220, blank=True, db_default="",
+        help_text="1–2 câu hiện trên thẻ phòng và đầu trang chi tiết.",
+    )
+    description = models.TextField("mô tả chi tiết", blank=True)
 
     class Meta:
         ordering = ("building__name", "floor", "number")

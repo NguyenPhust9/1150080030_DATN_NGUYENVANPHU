@@ -141,3 +141,6 @@
 @media(max-width:380px){
   .detail-card .detail-grid{grid-template-columns:minmax(0,1fr)}
 }
+.detail-card .detail-lead{margin:10px 0 2px;color:#44403c;font-size:15px;line-height:1.55;font-weight:500}
+.detail-description p{margin:0 0 10px}
+.detail-description p:last-child{margin-bottom:0}
