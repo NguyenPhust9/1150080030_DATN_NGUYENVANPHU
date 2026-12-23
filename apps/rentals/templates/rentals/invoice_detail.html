@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block page_title %}Hóa đơn {{ invoice.code }}{% endblock %}
-{% block extra_head %}{% load static %}<link rel="stylesheet" href="{% static 'css/invoice-actions.css' %}?v=inv-j">{% endblock %}
+{% block extra_head %}{% load static %}<link rel="stylesheet" href="{% static 'css/invoice-actions.css' %}?v=inv-j"><link rel="stylesheet" href="{% static 'css/payment-claims.css' %}?v=pc-c">{% endblock %}
 {% block content %}
 <div class="page-actions" style="flex-wrap:wrap;gap:10px;">
   <a class="btn" href="{% url 'invoices' %}">Danh sách hóa đơn</a>
@@ -15,7 +15,12 @@
       <button class="btn primary" type="submit">Phát hành hóa đơn</button>
     </form>
     {% endif %}
-    {% if invoice.can_pay %}<button type="button" class="btn primary" data-invoice-action="pay"><i data-lucide="credit-card"></i>Thanh toán</button>{% endif %}
+    {% if invoice.can_pay %}
+    <form method="post" action="{% url 'invoice-remind' invoice.id %}"{% if recently_reminded %} data-confirm="Hóa đơn này vừa được nhắc trong 12 giờ qua. Vẫn gửi nhắc lần nữa?" data-confirm-ok="Gửi lại"{% endif %}>
+      {% csrf_token %}{% if recently_reminded %}<input type="hidden" name="force" value="1">{% endif %}
+      <button class="btn" type="submit"><i data-lucide="bell-ring"></i>Nhắc thanh toán</button>
+    </form>
+    <button type="button" class="btn primary" data-invoice-action="pay"><i data-lucide="credit-card"></i>Thanh toán</button>{% endif %}
   </div>
 </div>
 
@@ -24,6 +29,13 @@
   <span>Khách thuê <a href="{% url 'tenant-detail' invoice.contract.representative.id %}">{{ invoice.contract.representative.full_name }}</a></span>
   {% if invoice.can_edit %}<span class="muted">Muốn thêm, sửa hoặc xóa khoản thu? Bấm <a href="{% url 'invoice-update' invoice.id %}">Chỉnh sửa</a>.</span>{% endif %}
 </div>
+
+{% if claims %}
+<section class="panel inv-side-panel" style="margin-bottom:18px;">
+  <div class="panel-heading"><h2>Khách báo đã chuyển khoản ({{ claims|length }})</h2><a class="btn compact" href="{% url 'payment-claims' %}">Tất cả yêu cầu</a></div>
+  <div class="pc-cards">{% for c in claims %}{% include "includes/claim_card.html" %}{% endfor %}</div>
+</section>
+{% endif %}
 
 <div class="inv-paper">
   {% include "includes/invoice_sheet.html" %}

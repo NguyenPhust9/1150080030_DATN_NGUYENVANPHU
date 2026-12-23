@@ -1,0 +1,35 @@
+<article class="pc-card{% if c.status == 'pending' %} is-pending{% endif %}">
+  {% if c.receipt_url %}<a class="pc-receipt" href="{{ c.receipt_url }}" target="_blank" rel="noopener" title="Xem ảnh biên lai"><img src="{{ c.receipt_url }}" alt="Biên lai chuyển khoản {{ c.invoice.code }}" loading="lazy"></a>{% else %}<div class="pc-receipt empty">Không có ảnh biên lai</div>{% endif %}
+  <div>
+    <h3><a href="{% url 'invoice-detail' c.invoice.id %}">{{ c.invoice.code }}</a> · {{ c.tenant.full_name }}</h3>
+    <div class="muted">{{ c.invoice.contract.room }} · gửi lúc {{ c.created_at|date:"d/m/Y H:i" }}</div>
+    <div class="pc-facts">
+      <div><span>Khách báo đã chuyển</span><strong class="pc-amount">{{ c.amount|vnd }} đ</strong></div>
+      <div><span>Ngày chuyển</span><strong>{{ c.transferred_on|date:"d/m/Y" }}</strong></div>
+      <div><span>Mã giao dịch</span><strong>{{ c.reference|default:"—" }}</strong></div>
+      <div><span>Hóa đơn còn nợ</span><strong>{{ c.invoice.balance|vnd }} đ</strong></div>
+    </div>
+    {% if c.note %}<div class="muted" style="margin-top:6px;">Ghi chú: {{ c.note }}</div>{% endif %}
+    {% if c.status == 'pending' and c.amount > c.invoice.balance %}<div class="pc-mismatch">Số tiền khách báo lớn hơn số còn nợ, khi xác nhận hệ thống chỉ ghi nhận đúng số còn nợ.</div>{% endif %}
+  </div>
+  <div class="pc-actions">
+    {% if c.status == 'pending' %}
+    <form method="post" action="{% url 'payment-claim-approve' c.id %}" data-confirm="Xác nhận đã nhận {{ c.amount|vnd }} đ cho hóa đơn {{ c.invoice.code }}? Hệ thống sẽ ghi nhận phiếu thu chuyển khoản." data-confirm-ok="Xác nhận">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn pc-approve" type="submit"><i data-lucide="check"></i>Đã nhận tiền</button>
+    </form>
+    <details>
+      <summary>Chưa nhận được / sai số tiền</summary>
+      <form method="post" action="{% url 'payment-claim-reject' c.id %}">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input name="reason" maxlength="300" required placeholder="Lý do (gửi cho khách)" value="Chưa thấy tiền vào tài khoản">
+        <button class="btn pc-reject" type="submit"><i data-lucide="x"></i>Từ chối</button>
+      </form>
+    </details>
+    {% else %}
+    <span class="badge badge-status-claim-{{ c.status }}" style="justify-self:end;">{{ c.get_status_display }}</span>
+    <div class="pc-reviewed">{% if c.reviewed_by %}{{ c.reviewed_by.get_full_name|default:c.reviewed_by.username }} · {% endif %}{{ c.reviewed_at|date:"d/m/Y H:i" }}</div>
+    {% if c.reject_reason %}<div class="pc-reviewed">Lý do: {{ c.reject_reason }}</div>{% endif %}
+    {% endif %}
+  </div>
+</article>

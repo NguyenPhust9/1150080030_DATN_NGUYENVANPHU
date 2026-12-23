@@ -1,0 +1,70 @@
+/* Báo chuyển khoản (khách thuê) + xác nhận chuyển khoản (quản lý) + nhắc nợ */
+.pc-pay{margin-bottom:20px;display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.pc-qr{image-rendering:pixelated;border:1px solid #fed7aa;border-radius:10px}
+.pc-pay-info{flex:1;min-width:240px}
+.pc-pay-info h2{margin:0 0 6px}
+.pc-pay-info p{margin:2px 0}
+.pc-money{color:#c2410c}
+.pc-hint{margin:8px 0 12px!important;font-size:13px}
+.pc-open{display:inline-flex;align-items:center;gap:7px}
+.pc-open svg,.pc-dialog footer svg{width:17px;height:17px}
+.pc-pending{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#fefce8;border:1px solid #fde68a;color:#854d0e;font-size:14px}
+.pc-pending svg{width:18px;height:18px;flex:none;margin-top:1px}
+.pc-h2,.invoice-sheet h2.pc-h2{margin:26px 0 10px}
+.pc-reason{font-size:12.5px;margin-top:4px;white-space:normal}
+.pc-dialog{width:min(560px,calc(100vw - 24px));border:0;border-radius:16px;padding:0;box-shadow:0 24px 60px #0f172a40}
+.pc-dialog::backdrop{background:#0f172a73}
+.pc-dialog form{padding:20px 22px}
+.pc-dialog header{display:flex;justify-content:space-between;align-items:center}
+.pc-dialog header h2{margin:0;font-size:20px}
+.pc-x{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:#64748b}
+.pc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:14px 0}
+.pc-grid label{display:grid;gap:6px;font-weight:600;font-size:14px;align-content:start}
+.pc-grid .vn-date-wrap{display:block;position:relative}
+.pc-grid label em{color:#dc2626;font-style:normal}
+.pc-grid .muted{font-weight:400;font-size:12px}
+.pc-grid input{width:100%;min-height:42px;padding:9px 12px;border:1px solid #e5d5c5;border-radius:10px;font:inherit}
+.pc-grid input[type=file]{padding:8px;min-height:auto;background:#fffaf5}
+.pc-full{grid-column:1/-1}
+.pc-file{display:grid;gap:8px}
+.pc-file img{max-height:170px;max-width:100%;width:auto;border-radius:10px;border:1px solid #e5e7eb;object-fit:contain;justify-self:start}
+.pc-status{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-size:14px}
+.pc-status.error{background:#fef2f2;color:#b91c1c}
+.pc-dialog footer{display:flex;justify-content:flex-end;gap:10px}
+.pc-dialog footer .btn{display:inline-flex;align-items:center;gap:7px}
+@media(max-width:560px){.pc-grid{grid-template-columns:1fr}}
+
+.badge.badge-status-claim-pending{background:#fefce8;color:#a16207;border:1px solid #fde68a}
+.badge.badge-status-claim-approved{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+.badge.badge-status-claim-rejected{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+
+/* Trang quản lý: danh sách chờ xác nhận + khung trên trang hóa đơn */
+.pc-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.pc-tabs a{padding:7px 14px;border-radius:999px;border:1px solid var(--admin-line,#e2e8f0);background:#fff;color:inherit;text-decoration:none;font-weight:600;font-size:14px}
+.pc-tabs a.active{background:var(--primary,#2563eb);border-color:var(--primary,#2563eb);color:#fff}
+.pc-tabs b{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:12px}
+.pc-cards{display:grid;gap:14px}
+.pc-card{display:grid;grid-template-columns:120px 1fr auto;gap:16px;align-items:start;padding:16px;border:1px solid var(--admin-line,#e2e8f0);border-radius:14px;background:#fff}
+.pc-card.is-pending{border-color:#fde68a;background:#fffdf5}
+.pc-receipt{display:block;width:120px;height:120px;border-radius:10px;overflow:hidden;border:1px solid #e5e7eb;background:#f8fafc}
+.pc-receipt img{width:100%;height:100%;object-fit:cover;display:block}
+.pc-receipt.empty{display:grid;place-items:center;color:#94a3b8;font-size:12px;text-align:center;padding:8px}
+.pc-card h3{margin:0 0 4px;font-size:16px}
+.pc-card h3 a{color:var(--primary,#2563eb);text-decoration:none}
+.pc-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px;margin:8px 0 0;font-size:14px}
+.pc-facts span{color:#64748b;display:block;font-size:12px}
+.pc-amount{font-size:18px;font-weight:800;color:#0f766e}
+.pc-mismatch{color:#b45309;font-size:12.5px;margin-top:6px}
+.pc-actions{display:grid;gap:8px;min-width:210px}
+.pc-actions form{display:grid;gap:6px}
+.pc-actions input{width:100%;min-height:36px;padding:6px 10px;border:1px solid var(--admin-line,#e2e8f0);border-radius:8px;font:inherit;font-size:13px}
+.pc-actions .btn{justify-content:center;display:inline-flex;align-items:center;gap:6px}
+.pc-actions details summary{cursor:pointer;color:#b91c1c;font-weight:600;font-size:13px;text-align:center;list-style:none;padding:6px}
+.pc-actions details[open] summary{margin-bottom:6px}
+.pc-actions .btn.pc-approve,.management-app main.content .pc-actions .btn.pc-approve{background:#059669;border-color:#059669;color:#fff}
+.pc-actions .btn.pc-approve:hover,.management-app main.content .pc-actions .btn.pc-approve:hover{background:#047857;border-color:#047857}
+.pc-actions .btn.pc-reject,.management-app main.content .pc-actions .btn.pc-reject{background:#fff;border-color:#fecaca;color:#b91c1c}
+.pc-reviewed{font-size:13px;color:#64748b;text-align:right}
+@media(max-width:760px){.pc-card{grid-template-columns:1fr}.pc-receipt{width:100%;height:180px}.pc-actions{min-width:0}}
+.inv-menu-list form{display:contents}
+.inv-claim-flag{display:flex;margin-top:5px;text-decoration:none}

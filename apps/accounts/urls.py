@@ -1,8 +1,9 @@
 from django.urls import path
 
-from . import views
+from . import forgot_views, views
 
 urlpatterns = [
+    path("quen-mat-khau/", forgot_views.password_forgot, name="password-forgot"),
     path("tai-khoan/", views.account_list, name="accounts"),
     path("tai-khoan/them/", views.account_create, name="account-create"),
     path("tai-khoan/lich-su-dang-nhap/", views.login_history_list, name="login-history"),

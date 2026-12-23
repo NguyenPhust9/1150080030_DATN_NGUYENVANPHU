@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% load static %}
 {% block page_title %}Hóa đơn{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/financial-lists.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/invoice-actions.css' %}?v=inv-j">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/financial-lists.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/invoice-actions.css' %}?v=inv-j"><link rel="stylesheet" href="{% static 'css/payment-claims.css' %}?v=pc-c">{% endblock %}
 {% block content %}
 <div class="financial-heading">
   <p>Theo dõi hóa đơn, công nợ và số tiền đã thu.</p>
   <div class="financial-actions">
     <a class="btn primary" href="{% url 'invoice-create' %}"><i data-lucide="plus" aria-hidden="true"></i>Tạo hóa đơn</a>
     <a class="btn" href="{% url 'invoice-bulk-create' %}">Lập hóa đơn hàng loạt</a>
+    <form method="post" action="{% url 'invoice-remind-overdue' %}" data-confirm="Gửi thông báo nhắc nợ cho khách thuê của tất cả hóa đơn đã quá hạn? Hóa đơn vừa nhắc trong 12 giờ sẽ được bỏ qua." data-confirm-ok="Gửi nhắc nợ" style="display:inline;">
+      {% csrf_token %}<button class="btn" type="submit"><i data-lucide="bell-ring" aria-hidden="true"></i>Nhắc nợ quá hạn</button>
+    </form>
   </div>
 </div>
 {% include 'includes/financial_metrics.html' with kind='invoices' %}
@@ -69,7 +72,7 @@
           <td>{{ x.paid_amount|vnd }} đ</td>
           <td><strong>{{ x.balance|vnd }} đ</strong></td>
           <td>{{ x.due_date|date:"d/m/Y" }}</td>
-          <td><span class="badge badge-status-{{ x.status }}">{{ x.get_status_display }}</span>{% if x.status_view.overdue and x.status != 'overdue' %} <span class="badge badge-status-overdue">Quá hạn</span>{% endif %}</td>
+          <td><span class="badge badge-status-{{ x.status }}">{{ x.get_status_display }}</span>{% if x.status_view.overdue and x.status != 'overdue' %} <span class="badge badge-status-overdue">Quá hạn</span>{% endif %}{% if x.has_pending_claim %}<a class="inv-claim-flag" href="{% url 'payment-claims' %}" title="Khách đã báo chuyển khoản, chờ xác nhận"><span class="badge badge-status-claim-pending">Chờ xác nhận CK</span></a>{% endif %}</td>
           <td>
             <div class="inv-row-actions" data-invoice="{{ x.action_data }}">
               <button type="button" class="btn compact" data-invoice-action="view">Xem</button>
@@ -79,7 +82,8 @@
                 <div class="inv-menu-list">
                   <button type="button" data-invoice-action="view"><i data-lucide="file-text"></i>Xem chi tiết</button>
                   {% if x.can_edit %}<a href="{% url 'invoice-update' x.id %}"><i data-lucide="pencil"></i>Chỉnh sửa</a>{% endif %}
-                  {% if x.can_pay %}<button type="button" class="is-pay" data-invoice-action="pay"><i data-lucide="credit-card"></i>Thanh toán</button>{% endif %}
+                  {% if x.can_pay %}<button type="button" class="is-pay" data-invoice-action="pay"><i data-lucide="credit-card"></i>Thanh toán</button>
+                  <form method="post" action="{% url 'invoice-remind' x.id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit"><i data-lucide="bell-ring"></i>Nhắc thanh toán</button></form>{% endif %}
                   <hr>
                   <button type="button" data-invoice-action="copy-image"><i data-lucide="image"></i>Sao chép ảnh hóa đơn</button>
                   <button type="button" data-invoice-action="pdf"><i data-lucide="file-down"></i>Xuất PDF</button>

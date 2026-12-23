@@ -977,8 +977,8 @@ def record_payment(
         invoice.contract,
         title=f"Xác nhận thanh toán hóa đơn {invoice.code}",
         content=(
-            f"Hệ thống đã ghi nhận khoản thanh toán {amount:,.0f} đ cho hóa đơn {invoice.code} "
-            f"(Phòng {invoice.contract.room.number}). Số tiền còn nợ: {invoice.balance:,.0f} đ."
+            f"Hệ thống đã ghi nhận khoản thanh toán {_vnd(amount)} đ cho hóa đơn {invoice.code} "
+            f"(Phòng {invoice.contract.room.number}). Số tiền còn nợ: {_vnd(invoice.balance)} đ."
         ),
         created_by=received_by,
     )
@@ -1156,19 +1156,25 @@ def notify_expiring_contracts(contracts_qs, *, days: int = 30, actor=None, creat
 
 
 
-def notify_new_incident(incident: Incident) -> list[Notification]:
-    """Báo cho admin, chủ tòa nhà và nhân viên tòa nhà khi khách thuê gửi sự cố mới."""
+def building_managers(building, exclude_user_id=None) -> dict:
+    """Admin đang hoạt động + chủ tòa nhà + nhân viên phụ trách tòa nhà (theo id người dùng)."""
     from django.contrib.auth import get_user_model
 
     User = get_user_model()
-    building = incident.room.building
     recipients = {user.pk: user for user in User.objects.filter(is_active=True, role=User.Role.ADMIN)}
     if building.owner_id and building.owner.is_active:
         recipients[building.owner_id] = building.owner
     for user in building.staff.filter(is_active=True):
         recipients[user.pk] = user
+    recipients.pop(exclude_user_id, None)
+    return recipients
+
+
+def notify_new_incident(incident: Incident) -> list[Notification]:
+    """Báo cho admin, chủ tòa nhà và nhân viên tòa nhà khi khách thuê gửi sự cố mới."""
+    building = incident.room.building
     reporter = incident.reported_by
-    recipients.pop(getattr(reporter, "user_id", None), None)
+    recipients = building_managers(building, exclude_user_id=getattr(reporter, "user_id", None))
     media_count = incident.media.count()
     content = (
         f"{reporter.full_name} báo sự cố \"{incident.title}\" tại {building.name} - phòng {incident.room.number}. "
@@ -1187,3 +1193,8 @@ def notify_new_incident(incident: Incident) -> list[Notification]:
         )
         for user in recipients.values()
     ])
+
+
+def _vnd(value) -> str:
+    """650000 -> "650.000" (định dạng tiền Việt Nam trong nội dung thông báo)."""
+    return f"{Decimal(value or 0):,.0f}".replace(",", ".")

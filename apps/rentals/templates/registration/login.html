@@ -30,7 +30,7 @@
           {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
           <label for="id_username">Tên đăng nhập</label>
           <div class="input-wrap"><i data-lucide="user"></i>{{ form.username }}</div>
-          <div class="password-label"><label for="id_password">Mật khẩu</label><a href="#">Quên mật khẩu?</a></div>
+          <div class="password-label"><label for="id_password">Mật khẩu</label><a href="{% url 'password-forgot' %}">Quên mật khẩu?</a></div>
           <div class="input-wrap"><i data-lucide="lock-keyhole"></i>{{ form.password }}<button id="toggle-password" type="button" aria-label="Hiện mật khẩu"><i data-lucide="eye"></i></button></div>
           <label class="remember-row"><input type="checkbox" name="remember"><span>Ghi nhớ đăng nhập</span></label>
           <button class="auth-submit" type="submit">Đăng nhập</button>

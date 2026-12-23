@@ -17,7 +17,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Min, OuterRef, ProtectedError, Q, Subquery, Sum
+from django.db.models import Count, Exists, F, Min, OuterRef, ProtectedError, Q, Subquery, Sum
 from django.db.models.functions import Abs, TruncMonth
 from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
@@ -32,6 +32,7 @@ from .invoice_views import attach_actions, sheet_context, transfer_qr
 from .deposits import deposit_preview, deposit_totals, settlement_summary
 from .invoice_builder import contract_meter_prices, create_invoice_from_lines, invoice_form_data
 from .chat_presence import offline_presence, presence_for_users
+from .reminders import mark_overdue_invoices, recently_reminded
 from .incident_media import INCIDENT_MAX_FILES, INCIDENT_MAX_IMAGE_MB, INCIDENT_MAX_VIDEO_MB, parse_incident_media
 from .chat_media import prepare_chat_images, upload_chat_images, remove_chat_uploads, chat_image_url, ChatUploadError
 from .list_metrics import building_filter_value, financial_period_filters, invoice_metrics, payment_metrics
@@ -76,6 +77,7 @@ from .models import (
     Conversation,
     Incident,
     IncidentMedia,
+    PaymentClaim,
     Invoice,
     MeterReading,
     Notification,
@@ -672,6 +674,8 @@ def object_list(request, resource):
             "buildings": get_accessible_buildings(request.user).order_by("name"),
             "selected_building": building_id,
         })
+    if resource == "invoices":
+        mark_overdue_invoices(accessible_queryset)
     if resource in {"invoices", "payments"}:
         queryset, period_context = financial_period_filters(
             queryset, accessible_queryset, request.GET,
@@ -681,6 +685,10 @@ def object_list(request, resource):
         context["financial_metrics"] = (
             invoice_metrics(queryset) if resource == "invoices" else payment_metrics(queryset)
         )
+    if resource == "invoices":
+        queryset = queryset.annotate(has_pending_claim=Exists(
+            PaymentClaim.objects.filter(invoice=OuterRef("pk"), status=PaymentClaim.Status.PENDING)
+        ))
     paginator = Paginator(queryset, 20)
     page_obj = paginator.get_page(request.GET.get("page"))
     if resource == "contracts":
@@ -859,7 +867,7 @@ def _contract_form_context(request, form, editing):
 @require_POST
 def cloudinary_upload_signature(request):
     scope = request.POST.get("scope", "rooms")
-    if scope == "incidents":
+    if scope in {"incidents", "receipts"}:
         _tenant_profile(request.user)
     else:
         scope = "rooms"
@@ -1459,6 +1467,8 @@ def invoice_detail(request, invoice_id):
             "payment_form": InvoicePaymentForm(),
             "item_form": item_form,
             "cancel_form": cancel_form,
+            "claims": invoice.claims.select_related("tenant", "reviewed_by"),
+            "recently_reminded": recently_reminded(invoice),
         },
     )
 
@@ -1716,6 +1726,7 @@ def tenant_contracts(request):
 @login_required
 def tenant_invoices(request):
     tenant = _tenant_profile(request.user)
+    mark_overdue_invoices(Invoice.objects.filter(contract__in=_tenant_contracts(tenant)))
     objects = (
         Invoice.objects.filter(contract__in=_tenant_contracts(tenant))
         .exclude(status=Invoice.Status.DRAFT)
@@ -1764,9 +1775,15 @@ def tenant_invoice_detail(request, invoice_id):
         pk=invoice_id,
         contract__in=_tenant_contracts(tenant),
     )
-    return render(
-        request, "tenant/invoice_detail.html", {"tenant": tenant, "invoice": invoice, "transfer_qr": transfer_qr(invoice)}
-    )
+    claims = list(invoice.claims.all()[:10])
+    return render(request, "tenant/invoice_detail.html", {
+        "tenant": tenant,
+        "invoice": invoice,
+        "transfer_qr": transfer_qr(invoice),
+        "claims": claims,
+        "pending_claim": next((c for c in claims if c.status == PaymentClaim.Status.PENDING), None),
+        "today": timezone.localdate(),
+    })
 
 
 @login_required

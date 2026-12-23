@@ -583,6 +583,44 @@ class Payment(UUIDTimeStampedModel):
 MANUAL_PAYMENT_METHODS = [choice for choice in Payment.Method.choices if choice[0] != Payment.Method.DEPOSIT]
 
 
+class PaymentClaim(UUIDTimeStampedModel):
+    """Khách thuê báo "đã chuyển khoản" cho một hóa đơn; chủ nhà/nhân viên xác nhận hoặc từ chối."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Chờ xác nhận"
+        APPROVED = "approved", "Đã xác nhận"
+        REJECTED = "rejected", "Từ chối"
+
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="claims", verbose_name="hóa đơn")
+    tenant = models.ForeignKey(Tenant, on_delete=models.PROTECT, related_name="payment_claims", verbose_name="khách thuê")
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="người gửi"
+    )
+    amount = models.DecimalField("số tiền", max_digits=14, decimal_places=2)
+    transferred_on = models.DateField("ngày chuyển")
+    reference = models.CharField("mã giao dịch", max_length=100, blank=True)
+    note = models.CharField("ghi chú", max_length=300, blank=True)
+    receipt_url = models.URLField("ảnh biên lai", max_length=1000, blank=True)
+    receipt_public_id = models.CharField(max_length=255, blank=True)
+    status = models.CharField("trạng thái", max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="người duyệt"
+    )
+    reviewed_at = models.DateTimeField("thời điểm duyệt", null=True, blank=True)
+    reject_reason = models.CharField("lý do từ chối", max_length=300, blank=True)
+    payment = models.OneToOneField(
+        Payment, on_delete=models.SET_NULL, null=True, blank=True, related_name="claim", verbose_name="phiếu thu"
+    )
+
+    class Meta:
+        ordering = ("-created_at",)
+        verbose_name = "báo chuyển khoản"
+        verbose_name_plural = "báo chuyển khoản"
+
+    def __str__(self):
+        return f"{self.invoice.code} - {self.amount}"
+
+
 class DepositDeduction(UUIDTimeStampedModel):
     """Một khoản trừ vào tiền cọc khi quyết toán: công nợ hóa đơn, hư hỏng, vệ sinh, phạt..."""
 

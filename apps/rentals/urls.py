@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import building_map, deposit_views, indoor_map, invoice_views, price_views, room_walkthrough, tenant_views, views
+from . import billing_views, building_map, deposit_views, indoor_map, invoice_views, price_views, room_walkthrough, tenant_views, views
 
 urlpatterns = [
     path("", views.public_home, name="public-home"),
@@ -73,10 +73,15 @@ urlpatterns = [
     path("hoa-don/<uuid:invoice_id>/muc/<uuid:item_id>/xoa/", views.invoice_item_remove, name="invoice-item-remove"),
     path("hoa-don/<uuid:invoice_id>/phat-hanh/", views.invoice_issue, name="invoice-issue"),
     path("hoa-don/<uuid:invoice_id>/huy/", views.invoice_cancel, name="invoice-cancel"),
+    path("hoa-don/<uuid:invoice_id>/nhac-thanh-toan/", billing_views.invoice_remind, name="invoice-remind"),
+    path("hoa-don/nhac-no-qua-han/", billing_views.invoice_remind_overdue, name="invoice-remind-overdue"),
     path("tien-coc/", deposit_views.deposit_list, name="deposits"),
     path("thanh-toan/", views.object_list, {"resource": "payments"}, name="payments"),
     path("thanh-toan/ghi-nhan/", views.payment_create, name="payment-create"),
     path("thanh-toan/<uuid:payment_id>/huy/", views.payment_void, name="payment-void"),
+    path("thanh-toan/cho-xac-nhan/", billing_views.claim_list, name="payment-claims"),
+    path("thanh-toan/cho-xac-nhan/<uuid:claim_id>/xac-nhan/", billing_views.claim_approve, name="payment-claim-approve"),
+    path("thanh-toan/cho-xac-nhan/<uuid:claim_id>/tu-choi/", billing_views.claim_reject, name="payment-claim-reject"),
     path("su-co/", views.object_list, {"resource": "incidents"}, name="incidents"),
     path("su-co/<uuid:incident_id>/", views.incident_detail, name="incident-detail"),
     path("thong-bao/", views.object_list, {"resource": "notifications"}, name="notifications"),
@@ -101,6 +106,7 @@ urlpatterns = [
     path("nguoi-thue/hop-dong/", views.tenant_contracts, name="tenant-contracts"),
     path("nguoi-thue/hoa-don/", views.tenant_invoices, name="tenant-invoices"),
     path("nguoi-thue/hoa-don/<uuid:invoice_id>/", views.tenant_invoice_detail, name="tenant-invoice-detail"),
+    path("nguoi-thue/hoa-don/<uuid:invoice_id>/bao-chuyen-khoan/", billing_views.tenant_claim_create, name="tenant-claim-create"),
     path("nguoi-thue/thanh-toan/", views.tenant_payments, name="tenant-payments"),
     path("nguoi-thue/su-co/", views.tenant_incidents, name="tenant-incidents"),
     path("nguoi-thue/su-co/gui/", views.tenant_report_incident, name="tenant-incident-create"),

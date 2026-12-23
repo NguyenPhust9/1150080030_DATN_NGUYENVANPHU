@@ -1,1 +1,86 @@
-{% extends "base.html" %}{% block page_title %}Hóa đơn {{ invoice.code }}{% endblock %}{% block content %}{% if transfer_qr %}<section class="panel" style="margin-bottom:20px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;"><img src="{{ transfer_qr.image }}" alt="Mã VietQR chuyển khoản" width="168" height="168" style="image-rendering:pixelated;border:1px solid #fed7aa;border-radius:10px;"><div><h2 style="margin:0 0 6px;">Quét mã để chuyển khoản</h2><p style="margin:2px 0;">Ngân hàng: <strong>{{ transfer_qr.bank_name }}</strong></p><p style="margin:2px 0;">Số tài khoản: <strong>{{ transfer_qr.account }}</strong>{% if transfer_qr.account_name %} · {{ transfer_qr.account_name }}{% endif %}</p><p style="margin:2px 0;">Số tiền: <strong style="color:#c2410c;">{{ transfer_qr.amount|vnd }} đ</strong></p><p style="margin:2px 0;">Nội dung: <strong>{{ transfer_qr.info }}</strong></p><p class="muted" style="margin:8px 0 0;font-size:13px;">Mở app ngân hàng hoặc ví điện tử, chọn quét QR: số tiền và nội dung được điền sẵn. Chủ nhà xác nhận sau khi nhận được tiền.</p></div></section>{% endif %}<section class="panel invoice-sheet"><div class="detail-grid"><div><span>Kỳ hóa đơn</span><strong>{{ invoice.period|date:"m/Y" }}</strong></div><div><span>Phòng</span><strong>{{ invoice.contract.room }}</strong></div><div><span>Ngày phát hành</span><strong>{{ invoice.issued_date|date:"d/m/Y" }}</strong></div><div><span>Hạn thanh toán</span><strong>{{ invoice.due_date|date:"d/m/Y" }}</strong></div></div><h2>Chi tiết</h2><table><thead><tr><th>Nội dung</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>{% for x in invoice.items.all %}<tr><td>{{ x.description }}</td><td>{{ x.quantity }}</td><td>{{ x.unit_price|vnd }} đ</td><td>{{ x.amount|vnd }} đ</td></tr>{% endfor %}</tbody><tfoot><tr><th colspan="3">Tổng cộng</th><th>{{ invoice.total_amount|vnd }} đ</th></tr><tr><th colspan="3">Đã thanh toán</th><th>{{ invoice.paid_amount|vnd }} đ</th></tr><tr><th colspan="3">Còn nợ</th><th>{{ invoice.balance|vnd }} đ</th></tr></tfoot></table><h2>Lịch sử thanh toán</h2><table><thead><tr><th>Thời gian</th><th>Số tiền</th><th>Phương thức</th><th>Tham chiếu</th></tr></thead><tbody>{% for x in invoice.payments.all %}{% if not x.is_void %}<tr><td>{{ x.paid_at|date:"d/m/Y H:i" }}</td><td>{{ x.amount|vnd }} đ</td><td>{{ x.get_method_display }}</td><td>{{ x.reference|default:"—" }}</td></tr>{% endif %}{% empty %}<tr><td colspan="4">Chưa có thanh toán.</td></tr>{% endfor %}</tbody></table></section>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/payment-claims.css' %}?v=pc-c">{% endblock %}
+{% block page_title %}Hóa đơn {{ invoice.code }}{% endblock %}
+{% block content %}
+{% if transfer_qr %}
+<section class="panel pc-pay">
+  <img src="{{ transfer_qr.image }}" alt="Mã VietQR chuyển khoản" width="168" height="168" class="pc-qr">
+  <div class="pc-pay-info">
+    <h2>Quét mã để chuyển khoản</h2>
+    <p>Ngân hàng: <strong>{{ transfer_qr.bank_name }}</strong></p>
+    <p>Số tài khoản: <strong>{{ transfer_qr.account }}</strong>{% if transfer_qr.account_name %} · {{ transfer_qr.account_name }}{% endif %}</p>
+    <p>Số tiền: <strong class="pc-money">{{ transfer_qr.amount|vnd }} đ</strong></p>
+    <p>Nội dung: <strong>{{ transfer_qr.info }}</strong></p>
+    <p class="muted pc-hint">Mở app ngân hàng hoặc ví điện tử, chọn quét QR: số tiền và nội dung được điền sẵn. Chuyển xong, bấm <strong>Tôi đã chuyển khoản</strong> để ban quản lý xác nhận.</p>
+    {% if pending_claim %}
+    <div class="pc-pending"><i data-lucide="hourglass"></i><span>Bạn đã báo chuyển <strong>{{ pending_claim.amount|vnd }} đ</strong> ngày {{ pending_claim.transferred_on|date:"d/m/Y" }}. Đang chờ ban quản lý xác nhận.</span></div>
+    {% else %}
+    <button type="button" class="btn primary pc-open" data-claim-open><i data-lucide="badge-check"></i>Tôi đã chuyển khoản</button>
+    {% endif %}
+  </div>
+</section>
+
+{% if not pending_claim %}
+<dialog class="pc-dialog" id="claim-dialog" aria-labelledby="claim-title">
+  <form method="post" action="{% url 'tenant-claim-create' invoice.id %}" id="claim-form"
+        data-upload-signature-url="{% url 'cloudinary-upload-signature' %}">
+    {% csrf_token %}
+    <input type="hidden" name="receipt_url" id="claim-receipt-url">
+    <input type="hidden" name="receipt_public_id" id="claim-receipt-id">
+    <header><h2 id="claim-title">Báo đã chuyển khoản</h2><button type="button" class="pc-x" data-claim-close aria-label="Đóng">×</button></header>
+    <p class="muted">Hóa đơn <strong>{{ invoice.code }}</strong> · còn nợ <strong>{{ invoice.balance|vnd }} đ</strong></p>
+    <div class="pc-grid">
+      <label><span class="pc-l">Số tiền đã chuyển (đ) <em>*</em></span><input name="amount" inputmode="numeric" required value="{{ invoice.balance|vnd }}" data-money></label>
+      <label><span class="pc-l">Ngày chuyển <em>*</em></span><input name="transferred_on" required value="{{ today|date:'d/m/Y' }}" data-vn-date="date" class="vn-date" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" autocomplete="off"></label>
+      <label class="pc-full"><span class="pc-l">Mã giao dịch <span class="muted">(nếu có)</span></span><input name="reference" maxlength="100" placeholder="VD: FT2635712345"></label>
+      <label class="pc-full"><span class="pc-l">Ảnh biên lai chuyển khoản <span class="muted">(nên có, giúp xác nhận nhanh hơn)</span></span>
+        <span class="pc-file"><input type="file" id="claim-receipt" accept="image/jpeg,image/png,image/webp"><img id="claim-receipt-preview" alt="" hidden></span>
+      </label>
+      <label class="pc-full"><span class="pc-l">Ghi chú <span class="muted">(không bắt buộc)</span></span><input name="note" maxlength="300" placeholder="VD: Chuyển từ tài khoản của người thân"></label>
+    </div>
+    <p class="pc-status" id="claim-status" role="status" aria-live="polite" hidden></p>
+    <footer><button type="button" class="btn" data-claim-close>Hủy</button><button type="submit" class="btn primary" id="claim-submit"><i data-lucide="send"></i>Gửi xác nhận</button></footer>
+  </form>
+</dialog>
+{% endif %}
+{% endif %}
+
+<section class="panel invoice-sheet">
+  <div class="detail-grid">
+    <div><span>Kỳ hóa đơn</span><strong>{{ invoice.period|date:"m/Y" }}</strong></div>
+    <div><span>Phòng</span><strong>{{ invoice.contract.room }}</strong></div>
+    <div><span>Ngày phát hành</span><strong>{{ invoice.issued_date|date:"d/m/Y" }}</strong></div>
+    <div><span>Hạn thanh toán</span><strong>{{ invoice.due_date|date:"d/m/Y" }}</strong></div>
+  </div>
+  <h2 class="pc-h2">Chi tiết</h2>
+  <table>
+    <thead><tr><th>Nội dung</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+    <tbody>{% for x in invoice.items.all %}<tr><td>{{ x.description }}</td><td>{{ x.quantity }}</td><td>{{ x.unit_price|vnd }} đ</td><td>{{ x.amount|vnd }} đ</td></tr>{% endfor %}</tbody>
+    <tfoot>
+      <tr><th colspan="3">Tổng cộng</th><th>{{ invoice.total_amount|vnd }} đ</th></tr>
+      <tr><th colspan="3">Đã thanh toán</th><th>{{ invoice.paid_amount|vnd }} đ</th></tr>
+      <tr><th colspan="3">Còn nợ</th><th>{{ invoice.balance|vnd }} đ</th></tr>
+    </tfoot>
+  </table>
+  <h2 class="pc-h2">Lịch sử thanh toán</h2>
+  <table>
+    <thead><tr><th>Thời gian</th><th>Số tiền</th><th>Phương thức</th><th>Tham chiếu</th></tr></thead>
+    <tbody>{% for x in invoice.payments.all %}{% if not x.is_void %}<tr><td>{{ x.paid_at|date:"d/m/Y H:i" }}</td><td>{{ x.amount|vnd }} đ</td><td>{{ x.get_method_display }}</td><td>{{ x.reference|default:"—" }}</td></tr>{% endif %}{% empty %}<tr><td colspan="4">Chưa có thanh toán.</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if claims %}
+  <h2 class="pc-h2">Báo chuyển khoản của bạn</h2>
+  <table>
+    <thead><tr><th>Gửi lúc</th><th>Số tiền</th><th>Ngày chuyển</th><th>Mã giao dịch</th><th>Trạng thái</th></tr></thead>
+    <tbody>{% for c in claims %}<tr>
+      <td>{{ c.created_at|date:"d/m/Y H:i" }}</td>
+      <td>{{ c.amount|vnd }} đ</td>
+      <td>{{ c.transferred_on|date:"d/m/Y" }}</td>
+      <td>{{ c.reference|default:"—" }}</td>
+      <td><span class="badge badge-status-claim-{{ c.status }}">{{ c.get_status_display }}</span>{% if c.reject_reason %}<div class="muted pc-reason">Lý do: {{ c.reject_reason }}</div>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+</section>
+<script src="{% static 'js/payment-claim.js' %}?v=pc-c" defer></script>
+{% endblock %}

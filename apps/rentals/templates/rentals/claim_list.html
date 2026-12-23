@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/payment-claims.css' %}?v=pc-c">{% endblock %}
+{% block page_title %}Xác nhận chuyển khoản{% endblock %}
+{% block content %}
+<p class="muted" style="margin-top:0;">Khách thuê quét QR chuyển khoản rồi bấm "Tôi đã chuyển khoản". Kiểm tra tiền đã vào tài khoản rồi bấm <strong>Đã nhận tiền</strong>: hệ thống tự ghi nhận phiếu thu và báo cho khách.</p>
+<nav class="pc-tabs" aria-label="Lọc theo trạng thái">
+  {% for code, label in status_choices %}<a href="?status={{ code }}" class="{% if status == code %}active{% endif %}">{{ label }}{% if code == 'pending' and pending_count %}<b>{{ pending_count }}</b>{% endif %}</a>{% endfor %}
+  <a href="?status=all" class="{% if not status %}active{% endif %}">Tất cả</a>
+</nav>
+<section class="pc-cards">
+  {% for c in objects %}{% include "includes/claim_card.html" %}{% empty %}
+  <div class="panel muted" style="text-align:center;padding:36px;">{% if status == 'pending' %}Không có khoản chuyển khoản nào đang chờ xác nhận.{% else %}Chưa có dữ liệu.{% endif %}</div>
+  {% endfor %}
+</section>
+{% if page_obj.has_other_pages %}
+<nav class="pagination" aria-label="Phân trang">
+  {% if page_obj.has_previous %}<a href="?status={{ status|default:'all' }}&page={{ page_obj.previous_page_number }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
+  <span class="current">{{ page_obj.number }}</span>
+  {% if page_obj.has_next %}<a href="?status={{ status|default:'all' }}&page={{ page_obj.next_page_number }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
