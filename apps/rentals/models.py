@@ -187,6 +187,21 @@ class Tenant(UUIDTimeStampedModel):
     emergency_contact = models.CharField("liên hệ khẩn cấp", max_length=150, blank=True)
     is_active = models.BooleanField("đang hoạt động", default=True)
 
+    class ResidenceStatus(models.TextChoices):
+        NOT_REGISTERED = "not_registered", "Chưa đăng ký"
+        PENDING = "pending", "Đã nộp hồ sơ"
+        REGISTERED = "registered", "Đã đăng ký"
+        ENDED = "ended", "Đã xóa tạm trú"
+
+    # Khai báo tạm trú (Luật Cư trú 2020): người thuê ở từ 30 ngày phải đăng ký tạm trú.
+    residence_status = models.CharField(
+        "tình trạng tạm trú", max_length=20, choices=ResidenceStatus.choices,
+        default=ResidenceStatus.NOT_REGISTERED, db_default=ResidenceStatus.NOT_REGISTERED, db_index=True,
+    )
+    residence_registered_on = models.DateField("ngày đăng ký tạm trú", null=True, blank=True)
+    residence_expires_on = models.DateField("tạm trú đến ngày", null=True, blank=True)
+    residence_note = models.TextField("ghi chú tạm trú", blank=True, db_default="")
+
     class Meta:
         ordering = ("full_name",)
         verbose_name = "khách thuê"
@@ -239,6 +254,10 @@ class Contract(UUIDTimeStampedModel):
     )
     terms = models.TextField("điều khoản hợp đồng", blank=True)
     notes = models.TextField("ghi chú", blank=True)
+    transferred_from = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="transferred_to",
+        verbose_name="chuyển từ hợp đồng",
+    )
 
     class DepositStatus(models.TextChoices):
         PENDING = "pending", "Chưa thu cọc"
@@ -247,6 +266,7 @@ class Contract(UUIDTimeStampedModel):
         PARTIAL = "partial", "Hoàn một phần"
         DEDUCTED = "deducted", "Đã cấn trừ hết"
         FORFEITED = "forfeited", "Không hoàn cọc"
+        TRANSFERRED = "transferred", "Chuyển sang HĐ mới"
 
     class DepositMethod(models.TextChoices):
         CASH = "cash", "Tiền mặt"
@@ -1021,3 +1041,129 @@ class AlertEvent(UUIDTimeStampedModel):
 
     def __str__(self):
         return f"{self.camera} - {self.label} - {self.created_at:%d/%m/%Y %H:%M}"
+
+
+class RoomHandover(UUIDTimeStampedModel):
+    """Biên bản bàn giao phòng khi khách nhận phòng / trả phòng."""
+
+    class Kind(models.TextChoices):
+        CHECK_IN = "check_in", "Nhận phòng"
+        CHECK_OUT = "check_out", "Trả phòng"
+
+    class Condition(models.TextChoices):
+        GOOD = "good", "Tốt"
+        WORN = "worn", "Hao mòn bình thường"
+        DAMAGED = "damaged", "Hư hỏng"
+        MISSING = "missing", "Mất / thiếu"
+
+    contract = models.ForeignKey(Contract, on_delete=models.CASCADE, related_name="handovers", verbose_name="hợp đồng")
+    kind = models.CharField("loại", max_length=20, choices=Kind.choices)
+    handover_date = models.DateField("ngày bàn giao")
+    electricity_reading = models.DecimalField("chỉ số điện", max_digits=14, decimal_places=2, null=True, blank=True)
+    water_reading = models.DecimalField("chỉ số nước", max_digits=14, decimal_places=2, null=True, blank=True)
+    key_count = models.PositiveSmallIntegerField("số chìa khóa / thẻ", null=True, blank=True)
+    items = models.JSONField("tài sản trong phòng", default=list, blank=True)
+    photos = models.JSONField("ảnh hiện trạng", default=list, blank=True)
+    notes = models.TextField("ghi chú", blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="người lập"
+    )
+
+    class Meta:
+        ordering = ("contract", "kind")
+        constraints = [models.UniqueConstraint(fields=("contract", "kind"), name="unique_handover_per_contract_kind")]
+        verbose_name = "biên bản bàn giao"
+        verbose_name_plural = "biên bản bàn giao"
+
+    def __str__(self):
+        return f"{self.contract.code} - {self.get_kind_display()}"
+
+    @property
+    def problem_items(self):
+        bad = {self.Condition.DAMAGED, self.Condition.MISSING}
+        return [item for item in self.items if item.get("condition") in bad]
+
+    @property
+    def kind_slug(self):
+        return "nhan-phong" if self.kind == self.Kind.CHECK_IN else "tra-phong"
+
+    @property
+    def labeled_items(self):
+        labels = dict(self.Condition.choices)
+        return [{**item, "label": labels.get(item.get("condition"), "")} for item in self.items]
+
+
+class ViewingRequest(UUIDTimeStampedModel):
+    """Khách vãng lai đặt lịch xem phòng từ trang công khai."""
+
+    class Status(models.TextChoices):
+        NEW = "new", "Mới"
+        CONTACTED = "contacted", "Đã liên hệ"
+        SCHEDULED = "scheduled", "Đã hẹn xem"
+        VIEWED = "viewed", "Đã xem phòng"
+        RENTED = "rented", "Đã thuê"
+        CANCELLED = "cancelled", "Không thuê / hủy"
+
+    class TimeSlot(models.TextChoices):
+        MORNING = "morning", "Buổi sáng (8h–11h)"
+        AFTERNOON = "afternoon", "Buổi chiều (13h–17h)"
+        EVENING = "evening", "Buổi tối (18h–20h)"
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="viewing_requests", verbose_name="phòng")
+    full_name = models.CharField("họ tên", max_length=120)
+    phone = models.CharField("số điện thoại", max_length=20)
+    email = models.EmailField("email", blank=True)
+    preferred_date = models.DateField("ngày muốn xem")
+    time_slot = models.CharField("khung giờ", max_length=20, choices=TimeSlot.choices, default=TimeSlot.MORNING)
+    occupants = models.PositiveSmallIntegerField("số người ở", default=1)
+    message = models.TextField("lời nhắn", blank=True)
+    status = models.CharField("trạng thái", max_length=20, choices=Status.choices, default=Status.NEW, db_index=True)
+    manager_note = models.TextField("ghi chú nội bộ", blank=True)
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="người xử lý"
+    )
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        verbose_name = "lịch xem phòng"
+        verbose_name_plural = "lịch xem phòng"
+
+    def __str__(self):
+        return f"{self.full_name} - {self.room}"
+
+
+class Expense(UUIDTimeStampedModel):
+    """Khoản chi vận hành của tòa nhà (để tính lãi/lỗ)."""
+
+    class Category(models.TextChoices):
+        REPAIR = "repair", "Sửa chữa, bảo trì"
+        UTILITY = "utility", "Điện nước tổng"
+        INTERNET = "internet", "Internet, truyền hình"
+        CLEANING = "cleaning", "Vệ sinh, rác"
+        SALARY = "salary", "Lương nhân viên"
+        PURCHASE = "purchase", "Mua sắm thiết bị"
+        TAX = "tax", "Thuế, phí"
+        OTHER = "other", "Khác"
+
+    building = models.ForeignKey(Building, on_delete=models.PROTECT, related_name="expenses", verbose_name="tòa nhà")
+    room = models.ForeignKey(
+        Room, on_delete=models.SET_NULL, null=True, blank=True, related_name="expenses", verbose_name="phòng (nếu có)"
+    )
+    category = models.CharField("loại chi phí", max_length=20, choices=Category.choices, default=Category.OTHER, db_index=True)
+    amount = models.DecimalField("số tiền", max_digits=14, decimal_places=2)
+    spent_on = models.DateField("ngày chi", db_index=True)
+    description = models.CharField("nội dung", max_length=255)
+    payee = models.CharField("chi cho (người/đơn vị)", max_length=150, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="người ghi"
+    )
+
+    class Meta:
+        ordering = ("-spent_on", "-created_at")
+        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="expense_amount_positive")]
+        verbose_name = "chi phí"
+        verbose_name_plural = "chi phí"
+
+    def __str__(self):
+        return f"{self.description} - {self.amount}"

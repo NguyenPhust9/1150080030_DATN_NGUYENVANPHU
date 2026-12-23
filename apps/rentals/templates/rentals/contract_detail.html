@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/contract-detail.css' %}?v=turnover-d"><link rel="stylesheet" href="{% static 'css/deposits.css' %}?v=dep-a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/contract-detail.css' %}?v=turnover-d"><link rel="stylesheet" href="{% static 'css/deposits.css' %}?v=dep-b"><link rel="stylesheet" href="{% static 'css/operations.css' %}?v=ops-c">{% endblock %}
 {% block page_title %}Hợp đồng {{ contract.code }}{% endblock %}
 {% block page_subtitle %}Thông tin chi tiết hợp đồng {{ contract.code }}{% endblock %}
 {% block content %}
@@ -25,6 +25,7 @@
     </form>
     {% endif %}
     {% if contract.status == 'active' %}
+    <a class="btn" href="{% url 'contract-transfer' contract.id %}">Chuyển phòng</a>
     <a class="btn" href="#tra-phong">Trả phòng / Thanh lý</a>
     {% endif %}
     {% if contract.status == 'draft' or contract.status == 'active' %}
@@ -36,6 +37,8 @@
   </div>
 </div>
 
+{% if contract.transferred_from %}<div class="tr-link"><i data-lucide="arrow-right-left"></i> Chuyển từ phòng {{ contract.transferred_from.room.number }} – hợp đồng <a href="{% url 'contract-detail' contract.transferred_from.id %}">{{ contract.transferred_from.code }}</a></div>{% endif %}
+{% for nxt in contract.transferred_to.all %}<div class="tr-link"><i data-lucide="arrow-right-left"></i> Khách đã chuyển sang phòng {{ nxt.room.number }} – hợp đồng <a href="{% url 'contract-detail' nxt.id %}">{{ nxt.code }}</a> từ {{ nxt.start_date|date:"d/m/Y" }}</div>{% endfor %}
 <div class="contract-overview">
   <section class="panel contract-section">
     <h2><i data-lucide="file-text"></i>Thông tin cơ bản</h2>
@@ -126,6 +129,28 @@
   </section>
 </div>
 
+{% if contract.status != 'draft' %}
+<section class="panel ho-panel" id="ban-giao" style="margin-bottom:20px;">
+  <div class="panel-heading"><h2><i data-lucide="clipboard-check"></i> Bàn giao phòng</h2></div>
+  <div class="ho-cards">
+    {% for row in handover_rows %}{% with h=row.obj kind=row.kind slug=row.slug label=row.label %}
+    <div class="ho-card{% if h %} done{% endif %}">
+      <div class="ho-card-top"><b>Biên bản {{ label|lower }}</b>{% if h %}<span class="badge badge-status-ho-done">Đã lập</span>{% else %}<span class="badge badge-status-ho-none">Chưa lập</span>{% endif %}</div>
+      {% if h %}
+      <p>Ngày {{ h.handover_date|date:"d/m/Y" }} · {{ h.items|length }} tài sản{% if h.photos %} · {{ h.photos|length }} ảnh{% endif %}</p>
+      <p class="muted">Điện {% if h.electricity_reading is not None %}{{ h.electricity_reading|floatformat:"-2" }}{% else %}—{% endif %} · Nước {% if h.water_reading is not None %}{{ h.water_reading|floatformat:"-2" }}{% else %}—{% endif %} · {{ h.key_count|default_if_none:"—" }} chìa khóa</p>
+      {% with bad=h.problem_items %}{% if bad %}<p class="ho-bad">{{ bad|length }} tài sản hư hỏng / thiếu</p>{% endif %}{% endwith %}
+      <div class="ho-card-actions"><a class="btn compact" href="{% url 'handover-document' contract.id slug %}">Xem / in</a><a class="btn compact" href="{% url 'handover-edit' contract.id slug %}">Sửa</a></div>
+      {% else %}
+      <p class="muted">{% if kind == 'check_in' %}Ghi nhận tình trạng tài sản, chỉ số điện nước khi khách nhận phòng.{% else %}Đối chiếu tài sản khi khách trả phòng, làm căn cứ khấu trừ tiền cọc.{% endif %}</p>
+      <div class="ho-card-actions"><a class="btn compact primary" href="{% url 'handover-edit' contract.id slug %}">Lập biên bản</a></div>
+      {% endif %}
+    </div>
+    {% endwith %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <section class="panel dep-panel" id="tien-coc" style="margin-bottom:20px;">
   <div class="panel-heading">
     <h2><i data-lucide="piggy-bank"></i> Tiền cọc</h2>
@@ -165,6 +190,13 @@
       </form>
     </div>
 
+  {% elif contract.deposit_status == 'transferred' %}
+    <div class="dep-card-grid">
+      <div><span>Tiền cọc đã thu</span><strong>{{ contract.deposit_received_amount|vnd }} đ</strong></div>
+      <div><span>Ngày chuyển</span><strong>{{ contract.deposit_settled_date|date:"d/m/Y" }}</strong></div>
+    </div>
+    <p class="muted" style="margin:0 0 12px;white-space:pre-line;">{{ contract.deposit_notes }}</p>
+    {% for nxt in contract.transferred_to.all %}<a class="btn" href="{% url 'contract-detail' nxt.id %}#tien-coc">Xem tiền cọc ở hợp đồng {{ nxt.code }}</a>{% endfor %}
   {% else %}
     <div class="dep-card-grid">
       <div><span>Tiền cọc đã thu</span><strong>{{ contract.deposit_received_amount|vnd }} đ</strong></div>

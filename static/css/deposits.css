@@ -8,6 +8,7 @@
 .dep-badge.refunded { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
 .dep-badge.partial { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
 .dep-badge.deducted { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+.dep-badge.transferred { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
 .dep-badge.forfeited { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
 
 /* Trang quyết toán */

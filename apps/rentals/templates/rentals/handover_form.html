@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/operations.css' %}?v=ops-c">{% endblock %}
+{% block page_title %}Biên bản {{ handover.get_kind_display|lower }} · {{ contract.code }}{% endblock %}
+{% block content %}
+<div class="page-actions">
+  <a class="btn" href="{% url 'contract-detail' contract.id %}#ban-giao">← Về hợp đồng {{ contract.code }}</a>
+  {% if not is_new %}<a class="btn" href="{% url 'handover-document' contract.id kind_slug %}">Xem / in biên bản</a>{% endif %}
+</div>
+
+{% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+
+<form method="post" id="handover-form" class="ho-form" novalidate
+      data-upload-signature-url="{% url 'cloudinary-upload-signature' %}" data-max-photos="{{ max_photos }}">
+  {% csrf_token %}
+  <input type="hidden" name="photo_payload" id="ho-photo-payload" value="[]">
+
+  <section class="panel">
+    <div class="panel-heading">
+      <h2>Thông tin bàn giao</h2>
+      <span class="muted">Phòng {{ contract.room.number }} · {{ contract.room.building.name }} · {{ contract.representative.full_name }}</span>
+    </div>
+    <div class="ho-grid">
+      <label><span class="ho-l">Ngày {{ handover.get_kind_display|lower }} *</span>
+        <input type="text" name="handover_date" data-vn-date="date" class="vn-date" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" required
+               value="{{ handover.handover_date|date:'d/m/Y' }}"></label>
+      <label><span class="ho-l">Chỉ số điện (kWh)</span>
+        <input type="text" name="electricity_reading" inputmode="decimal" value="{{ handover.electricity_reading|default_if_none:''|floatformat:'-2' }}"></label>
+      <label><span class="ho-l">Chỉ số nước (m³)</span>
+        <input type="text" name="water_reading" inputmode="decimal" value="{{ handover.water_reading|default_if_none:''|floatformat:'-2' }}"></label>
+      <label><span class="ho-l">Số chìa khóa / thẻ từ</span>
+        <input type="text" name="key_count" inputmode="numeric" maxlength="3" value="{{ handover.key_count|default_if_none:'' }}"></label>
+    </div>
+    {% if check_in %}
+    <p class="ho-hint">Biên bản nhận phòng ngày {{ check_in.handover_date|date:"d/m/Y" }}: điện {% if check_in.electricity_reading is not None %}{{ check_in.electricity_reading|floatformat:"-2" }}{% else %}—{% endif %}, nước {% if check_in.water_reading is not None %}{{ check_in.water_reading|floatformat:"-2" }}{% else %}—{% endif %}, {{ check_in.key_count|default_if_none:"—" }} chìa khóa. Danh sách và tình trạng tài sản bên dưới lấy theo biên bản đó, chỉ cần sửa những gì khác đi.</p>
+    {% elif handover.kind == 'check_out' %}
+    <p class="ho-hint warn">Hợp đồng này chưa có biên bản nhận phòng nên sẽ không so sánh được tình trạng tài sản khi trả phòng.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <h2>Tài sản, trang thiết bị</h2>
+      <button type="button" class="btn" id="ho-add-item">+ Thêm tài sản</button>
+    </div>
+    <div class="ho-items" id="ho-items">
+      <div class="ho-item ho-item-head" aria-hidden="true"><span>Tên tài sản</span><span>Tình trạng</span><span>Ghi chú</span><span></span></div>
+      {% for item in handover.items %}
+      <div class="ho-item">
+        <input type="text" name="item_name" value="{{ item.name }}" maxlength="120" aria-label="Tên tài sản">
+        <select name="item_condition" aria-label="Tình trạng" data-cond="{{ item.condition }}">
+          {% for value, label in conditions %}<option value="{{ value }}"{% if value == item.condition %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <input type="text" name="item_note" value="{{ item.note }}" maxlength="200" placeholder="VD: trầy góc phải" aria-label="Ghi chú">
+        <button type="button" class="ho-remove" aria-label="Bỏ dòng này">×</button>
+      </div>
+      {% endfor %}
+    </div>
+    <template id="ho-item-template">
+      <div class="ho-item">
+        <input type="text" name="item_name" maxlength="120" aria-label="Tên tài sản" placeholder="VD: Máy lạnh">
+        <select name="item_condition" aria-label="Tình trạng" data-cond="good">
+          {% for value, label in conditions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        <input type="text" name="item_note" maxlength="200" placeholder="Ghi chú" aria-label="Ghi chú">
+        <button type="button" class="ho-remove" aria-label="Bỏ dòng này">×</button>
+      </div>
+    </template>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <h2>Ảnh hiện trạng</h2>
+      <span class="muted">Tối đa {{ max_photos }} ảnh JPG/PNG/WebP, mỗi ảnh ≤ 10 MB</span>
+    </div>
+    <div class="ho-photos" id="ho-photos">
+      {% for photo in handover.photos %}
+      <label class="ho-photo kept">
+        <img src="{{ photo.url }}" alt="Ảnh hiện trạng {{ forloop.counter }}" loading="lazy">
+        <span><input type="checkbox" name="keep_photo" value="{{ photo.public_id }}" checked> Giữ ảnh</span>
+      </label>
+      {% endfor %}
+    </div>
+    <div class="ho-drop" id="ho-drop" tabindex="0" role="button">Bấm hoặc kéo thả ảnh vào đây</div>
+    <input type="file" id="ho-files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+  </section>
+
+  <section class="panel">
+    <label class="ho-notes"><span class="ho-l">Ghi chú khác</span>
+      <textarea name="notes" rows="3" maxlength="2000" placeholder="VD: khách bàn giao lại 2 remote máy lạnh">{{ handover.notes }}</textarea></label>
+    <div class="ho-status" id="ho-status" hidden><span id="ho-status-text"></span><progress id="ho-progress" max="100" hidden></progress></div>
+    <div class="ho-actions">
+      <button type="submit" class="btn primary" id="ho-submit">Lưu biên bản</button>
+    </div>
+  </section>
+</form>
+
+{% if not is_new %}
+<form method="post" action="{% url 'handover-delete' contract.id kind_slug %}" class="ho-delete"
+      data-confirm="Xóa biên bản {{ handover.get_kind_display|lower }} của hợp đồng {{ contract.code }}?" data-confirm-danger data-confirm-ok="Xóa biên bản">
+  {% csrf_token %}<button type="submit" class="btn ho-danger">Xóa biên bản</button>
+</form>
+{% endif %}
+<script src="{% static 'js/handover-form.js' %}?v=ops-a"></script>
+{% endblock %}

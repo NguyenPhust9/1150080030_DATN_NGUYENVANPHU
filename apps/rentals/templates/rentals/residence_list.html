@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/operations.css' %}?v=ops-c">{% endblock %}
+{% block page_title %}Khai báo tạm trú{% endblock %}
+{% block content %}
+<div class="page-actions room-toolbar">
+  <form method="get" class="room-filters">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <select name="building" aria-label="Tòa nhà">
+      <option value="">Tất cả tòa nhà</option>
+      {% for b in buildings %}<option value="{{ b.id }}"{% if building_id == b.id|stringformat:'s' %} selected{% endif %}>{{ b.name }}</option>{% endfor %}
+    </select>
+    <button class="btn" type="submit">Lọc dữ liệu</button>
+  </form>
+  <div class="ex-top-actions">
+    <a class="btn primary" href="{% url 'residence-export' %}{% if building_id %}?building={{ building_id }}{% endif %}"><i data-lucide="file-spreadsheet"></i> Xuất Excel danh sách</a>
+  </div>
+</div>
+
+<p class="muted" style="margin:-4px 0 12px;font-size:13.5px;">Theo Luật Cư trú 2020, người thuê trọ phải được đăng ký tạm trú; khi khách chuyển đi cần xóa tạm trú. Danh sách gồm người đại diện và người ở cùng của các hợp đồng đang hiệu lực.</p>
+
+<nav class="vw-tabs" aria-label="Lọc">
+  <a class="{% if not tab %}active{% endif %}" href="?building={{ building_id }}">Tất cả <b>{{ counts.all }}</b></a>
+  <a class="{% if tab == 'missing' %}active{% endif %}" href="?tab=missing&building={{ building_id }}">Chưa đăng ký <b>{{ counts.missing }}</b></a>
+  <a class="{% if tab == 'pending' %}active{% endif %}" href="?tab=pending&building={{ building_id }}">Đã nộp hồ sơ</a>
+  <a class="{% if tab == 'expiring' %}active{% endif %}" href="?tab=expiring&building={{ building_id }}">Sắp / đã hết hạn <b>{{ counts.expiring }}</b></a>
+  <a class="{% if tab == 'moved' %}active{% endif %}" href="?tab=moved&building={{ building_id }}">Đã chuyển đi, chưa xóa <b>{{ counts.moved }}</b></a>
+</nav>
+
+{% if tab != 'moved' %}
+<section class="panel">
+  <div class="list-summary"><span>Người đang ở</span><span>Đã đăng ký: <strong>{{ counts.registered }}/{{ counts.all }}</strong></span></div>
+  <div class="table-wrap">
+    <table class="res-table">
+      <thead><tr><th>Họ tên</th><th>Phòng</th><th>Ở từ</th><th>Tạm trú</th><th>Cập nhật</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><a href="{% url 'tenant-detail' r.tenant.id %}" style="font-weight:650;color:inherit;text-decoration:none;">{{ r.tenant.full_name }}</a><small class="muted" style="display:block;">{{ r.role }} · {{ r.tenant.identity_number|default:"chưa có CCCD" }}</small></td>
+          <td>{{ r.contract.room.number }}<small class="muted" style="display:block;">{{ r.contract.room.building.name }}</small></td>
+          <td>{{ r.since|date:"d/m/Y" }}<small class="muted" style="display:block;">{% if r.days >= 0 %}{{ r.days }} ngày{% else %}sắp vào ở{% endif %}</small></td>
+          <td>
+            <span class="badge badge-status-res-{{ r.tenant.residence_status }}">{{ r.tenant.get_residence_status_display }}</span>
+            {% if r.missing and r.days >= 30 %}<span class="res-warn">Ở {{ r.days }} ngày, cần khai báo</span>{% endif %}
+            {% if r.expired %}<span class="res-warn">Hết hạn {{ r.tenant.residence_expires_on|date:"d/m/Y" }}</span>{% elif r.expiring %}<span class="res-soon">Hết hạn {{ r.tenant.residence_expires_on|date:"d/m/Y" }}</span>{% endif %}
+          </td>
+          <td>
+            <form method="post" action="{% url 'residence-update' r.tenant.id %}" class="res-form">
+              {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <select name="residence_status" aria-label="Tình trạng">{% for v, l in status_choices %}<option value="{{ v }}"{% if v == r.tenant.residence_status %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+              <input type="text" name="residence_registered_on" value="{{ r.tenant.residence_registered_on|date:'d/m/Y' }}" data-vn-date="date" class="vn-date" placeholder="Ngày ĐK" inputmode="numeric" maxlength="10" aria-label="Ngày đăng ký">
+              <input type="text" name="residence_expires_on" value="{{ r.tenant.residence_expires_on|date:'d/m/Y' }}" data-vn-date="date" class="vn-date" placeholder="Đến ngày" inputmode="numeric" maxlength="10" aria-label="Tạm trú đến">
+              <input type="text" name="residence_note" value="{{ r.tenant.residence_note }}" maxlength="1000" placeholder="Ghi chú" aria-label="Ghi chú">
+              <button class="btn compact primary" type="submit">Lưu</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">Không có ai trong mục này.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if moved %}
+<section class="panel" style="margin-top:18px;">
+  <div class="list-summary"><span>Đã chuyển đi nhưng chưa xóa tạm trú</span><span><strong>{{ moved|length }}</strong> người</span></div>
+  <div class="table-wrap"><table class="res-table">
+    <thead><tr><th>Họ tên</th><th>Tạm trú</th><th>Cập nhật</th></tr></thead>
+    <tbody>{% for t in moved %}
+      <tr>
+        <td><a href="{% url 'tenant-detail' t.id %}" style="font-weight:650;color:inherit;text-decoration:none;">{{ t.full_name }}</a><small class="muted" style="display:block;">{{ t.phone }}</small></td>
+        <td><span class="badge badge-status-res-{{ t.residence_status }}">{{ t.get_residence_status_display }}</span></td>
+        <td><form method="post" action="{% url 'residence-update' t.id %}" class="res-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <input type="hidden" name="residence_status" value="ended"><input type="hidden" name="residence_registered_on" value="{{ t.residence_registered_on|date:'d/m/Y' }}"><input type="hidden" name="residence_expires_on" value="{{ today|date:'d/m/Y' }}"><input type="hidden" name="residence_note" value="{{ t.residence_note }}">
+          <button class="btn compact" type="submit">Đánh dấu đã xóa tạm trú</button></form></td>
+      </tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% elif tab == 'moved' %}
+<section class="panel"><p class="muted" style="margin:0;">Không có khách nào đã chuyển đi mà chưa xóa tạm trú.</p></section>
+{% endif %}
+{% endblock %}

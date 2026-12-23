@@ -152,7 +152,7 @@ def terminate_contract(
             if later.paid_amount > 0:
                 notices.append(
                     f"Hóa đơn {later.code} kỳ {later.period:%m/%Y} (sau tháng trả phòng) đã thu "
-                    f"{later.paid_amount:,.0f} đ, cần xem xét hoàn tiền cho khách."
+                    f"{_vnd(later.paid_amount)} đ, cần xem xét hoàn tiền cho khách."
                 )
             else:
                 cancel_invoice(later, reason=f"Khách đã trả phòng ngày {move_out_date:%d/%m/%Y}.")
@@ -163,7 +163,7 @@ def terminate_contract(
         if existing and existing.paid_amount > 0:
             notices.append(
                 f"Kỳ {period:%m/%Y} đã có hóa đơn {existing.code} và khách đã thanh toán "
-                f"{existing.paid_amount:,.0f} đ, nên không lập hóa đơn tất toán."
+                f"{_vnd(existing.paid_amount)} đ, nên không lập hóa đơn tất toán."
             )
         else:
             if existing:
@@ -177,7 +177,7 @@ def terminate_contract(
                 notes=f"Hóa đơn tất toán khi trả phòng ngày {move_out_date:%d/%m/%Y}.",
                 created_by=created_by,
             )
-            notices.append(f"Đã lập hóa đơn tất toán {settlement.code}: {settlement.total_amount:,.0f} đ.")
+            notices.append(f"Đã lập hóa đơn tất toán {settlement.code}: {_vnd(settlement.total_amount)} đ.")
 
     contract.status = Contract.Status.TERMINATED
     note = f"[Chấm dứt, trả phòng {move_out_date:%d/%m/%Y}]"
@@ -397,7 +397,7 @@ def record_contract_meter_reading(
     label = MeterReading.MeterType(meter_type).label
     if current_value < previous_value:
         raise ValidationError(
-            f"Chỉ số {label.lower()} chốt ({current_value:,.0f}) nhỏ hơn chỉ số đầu kỳ ({previous_value:,.0f})."
+            f"Chỉ số {label.lower()} chốt ({_vnd(current_value)}) nhỏ hơn chỉ số đầu kỳ ({_vnd(previous_value)})."
         )
     if reading is None:
         return MeterReading.objects.create(
@@ -717,7 +717,7 @@ def create_monthly_invoice(
             title=f"Hóa đơn mới {invoice.code} kỳ {period:%m/%Y}",
             content=(
                 f"Hóa đơn {invoice.code} cho phòng {contract.room.number} kỳ {period:%m/%Y} "
-                f"đã được phát hành với tổng số tiền {invoice.total_amount:,.0f} đ. "
+                f"đã được phát hành với tổng số tiền {_vnd(invoice.total_amount)} đ. "
                 f"Hạn thanh toán: {invoice.due_date:%d/%m/%Y}."
             ),
             created_by=created_by,
@@ -817,7 +817,7 @@ def issue_invoice(invoice: Invoice, actor=None, issued_by=None) -> Invoice:
         title=f"Hóa đơn {invoice.code} kỳ {invoice.period:%m/%Y} đã phát hành",
         content=(
             f"Hóa đơn {invoice.code} cho phòng {invoice.contract.room.number} kỳ {invoice.period:%m/%Y} "
-            f"đã được phát hành. Tổng cần thanh toán: {invoice.total_amount:,.0f} đ. "
+            f"đã được phát hành. Tổng cần thanh toán: {_vnd(invoice.total_amount)} đ. "
             f"Hạn thanh toán: {invoice.due_date:%d/%m/%Y}."
         ),
         created_by=actor,
@@ -932,7 +932,7 @@ def update_invoice(invoice: Invoice, *, due_date, discount: Decimal, notes: str,
     invoice = recalculate_invoice(invoice)
     if invoice.total_amount < invoice.paid_amount:
         raise ValidationError(
-            f"Tổng tiền sau khi sửa ({invoice.total_amount:,.0f} đ) nhỏ hơn số đã thu ({invoice.paid_amount:,.0f} đ)."
+            f"Tổng tiền sau khi sửa ({_vnd(invoice.total_amount)} đ) nhỏ hơn số đã thu ({_vnd(invoice.paid_amount)} đ)."
         )
     return invoice
 

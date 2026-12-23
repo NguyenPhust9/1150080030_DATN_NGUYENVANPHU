@@ -11,6 +11,8 @@
     <form method="post" action="{% url 'invoice-remind-overdue' %}" data-confirm="Gửi thông báo nhắc nợ cho khách thuê của tất cả hóa đơn đã quá hạn? Hóa đơn vừa nhắc trong 12 giờ sẽ được bỏ qua." data-confirm-ok="Gửi nhắc nợ" style="display:inline;">
       {% csrf_token %}<button class="btn" type="submit"><i data-lucide="bell-ring" aria-hidden="true"></i>Nhắc nợ quá hạn</button>
     </form>
+    <a class="btn" href="{% url 'invoice-export' %}?{{ request.GET.urlencode }}" title="Xuất các hóa đơn theo bộ lọc đang xem"><i data-lucide="file-spreadsheet" aria-hidden="true"></i>Xuất Excel</a>
+    <a class="btn" href="{% url 'debt-export' %}?{{ request.GET.urlencode }}" title="Hóa đơn còn nợ, tổng hợp theo khách"><i data-lucide="file-spreadsheet" aria-hidden="true"></i>Xuất công nợ</a>
   </div>
 </div>
 {% include 'includes/financial_metrics.html' with kind='invoices' %}

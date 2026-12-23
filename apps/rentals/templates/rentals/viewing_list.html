@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/operations.css' %}?v=ops-c">{% endblock %}
+{% block page_title %}Lịch xem phòng{% endblock %}
+{% block content %}
+<div class="page-actions room-toolbar">
+  <form method="get" class="room-filters">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input name="q" value="{{ q }}" placeholder="Tìm tên, số điện thoại, phòng...">
+    <select name="building">
+      <option value="">Tất cả tòa nhà</option>
+      {% for b in buildings %}<option value="{{ b.id }}"{% if building_id == b.id|stringformat:'s' %} selected{% endif %}>{{ b.name }}</option>{% endfor %}
+    </select>
+    <button class="btn" type="submit">Lọc dữ liệu</button>
+    {% if q or building_id %}<a class="btn" href="{% url 'viewing-requests' %}{% if status %}?status={{ status }}{% endif %}">Xóa lọc</a>{% endif %}
+  </form>
+</div>
+
+<nav class="vw-tabs" aria-label="Lọc theo trạng thái">
+  {% for value, label, n in tabs %}
+  <a class="{% if status == value %}active{% endif %}" href="?status={{ value }}&q={{ q|urlencode }}&building={{ building_id }}">{{ label }} <b>{{ n }}</b></a>
+  {% endfor %}
+</nav>
+
+<section class="vw-list">
+  {% for v in objects %}
+  <article class="panel vw-card vw-{{ v.status }}">
+    <div class="vw-main">
+      <div class="vw-who">
+        <strong>{{ v.full_name }}</strong>
+        <a href="tel:{{ v.phone }}" class="vw-phone"><i data-lucide="phone"></i> {{ v.phone }}</a>
+        {% if v.email %}<a href="mailto:{{ v.email }}" class="muted">{{ v.email }}</a>{% endif %}
+      </div>
+      <div class="vw-meta">
+        <span><i data-lucide="door-open"></i> Phòng {{ v.room.number }} · {{ v.room.building.name }}</span>
+        <span class="vw-when{% if v.preferred_date < today and v.status in 'new,contacted,scheduled' %} late{% endif %}"><i data-lucide="calendar-clock"></i> {{ v.preferred_date|date:"d/m/Y" }} · {{ v.get_time_slot_display }}</span>
+        <span><i data-lucide="users"></i> {{ v.occupants }} người</span>
+      </div>
+      {% if v.message %}<p class="vw-msg">“{{ v.message }}”</p>{% endif %}
+      <small class="muted">Gửi lúc {{ v.created_at|date:"H:i d/m/Y" }}{% if v.handled_by %} · Cập nhật bởi {{ v.handled_by.get_full_name|default:v.handled_by.username }} lúc {{ v.updated_at|date:"H:i d/m/Y" }}{% endif %}</small>
+    </div>
+    <form method="post" action="{% url 'viewing-request-update' v.id %}" class="vw-form">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <span class="badge badge-status-vw-{{ v.status }}">{{ v.get_status_display }}</span>
+      <select name="status" aria-label="Trạng thái">
+        {% for value, label in status_choices %}<option value="{{ value }}"{% if value == v.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <textarea name="manager_note" rows="2" maxlength="2000" placeholder="Ghi chú nội bộ (VD: hẹn 9h sáng thứ 7)" aria-label="Ghi chú">{{ v.manager_note }}</textarea>
+      <button type="submit" class="btn compact primary">Lưu</button>
+    </form>
+  </article>
+  {% empty %}
+  <section class="panel"><p class="muted" style="margin:0;">Chưa có yêu cầu đặt lịch xem phòng nào{% if status or q or building_id %} phù hợp bộ lọc{% endif %}. Khách đặt lịch tại trang chi tiết phòng trên trang cho thuê công khai.</p></section>
+  {% endfor %}
+</section>
+
+{% if page_obj.has_other_pages %}
+<nav class="pagination" aria-label="Phân trang">
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&status={{ status }}&q={{ q|urlencode }}&building={{ building_id }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
+  <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&status={{ status }}&q={{ q|urlencode }}&building={{ building_id }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

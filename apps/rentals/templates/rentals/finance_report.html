@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/operations.css' %}?v=ops-c">{% endblock %}
+{% block page_title %}Báo cáo thu chi năm {{ year }}{% endblock %}
+{% block content %}
+<div class="page-actions room-toolbar">
+  <form method="get" class="room-filters">
+    <select name="year" aria-label="Năm">{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>Năm {{ y }}</option>{% endfor %}</select>
+    <select name="building" aria-label="Tòa nhà">
+      <option value="">Tất cả tòa nhà</option>
+      {% for b in buildings %}<option value="{{ b.id }}"{% if building_id == b.id|stringformat:'s' %} selected{% endif %}>{{ b.name }}</option>{% endfor %}
+    </select>
+    <button class="btn" type="submit">Xem báo cáo</button>
+  </form>
+  <div class="ex-top-actions">
+    <a class="btn" href="{% url 'finance-export' %}?year={{ year }}{% if building_id %}&building={{ building_id }}{% endif %}"><i data-lucide="file-spreadsheet"></i> Xuất Excel</a>
+    <a class="btn" href="{% url 'expenses' %}">Danh sách chi phí</a>
+    <a class="btn primary" href="{% url 'expense-create' %}">+ Ghi khoản chi</a>
+  </div>
+</div>
+
+<section class="fr-kpis">
+  <div class="panel fr-kpi rev"><span>Tổng thu {{ year }}</span><strong>{{ revenue_total|vnd }} đ</strong><small>Tiền khách đã thanh toán</small></div>
+  <div class="panel fr-kpi exp"><span>Tổng chi {{ year }}</span><strong>{{ expense_total|vnd }} đ</strong><small>Chi phí vận hành đã ghi</small></div>
+  <div class="panel fr-kpi {% if profit_total < 0 %}loss{% else %}pro{% endif %}"><span>Lợi nhuận</span><strong>{% if profit_total < 0 %}-{{ profit_total|vnd|cut:'-' }}{% else %}{{ profit_total|vnd }}{% endif %} đ</strong><small>{% if margin is not None %}Biên lợi nhuận {{ margin }}%{% else %}Chưa có doanh thu{% endif %}</small></div>
+</section>
+
+<section class="panel">
+  <div class="panel-heading"><h2>Thu chi theo tháng{% if building %} · {{ building.name }}{% endif %}</h2>
+    <span class="fr-legend"><i class="rev"></i>Thu <i class="exp"></i>Chi</span></div>
+  <div class="fr-chart" role="img" aria-label="Biểu đồ thu chi 12 tháng năm {{ year }}">
+    {% for m in months %}
+    <div class="fr-col{% if m.month == current_month %} now{% endif %}" title="Tháng {{ m.month }}: thu {{ m.revenue|vnd }} đ, chi {{ m.expense|vnd }} đ">
+      <div class="fr-bars"><span class="rev" style="height:{{ m.revenue_pct|unlocalize }}%"></span><span class="exp" style="height:{{ m.expense_pct|unlocalize }}%"></span></div>
+      <small>T{{ m.month }}</small>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="table-wrap">
+    <table class="fr-table">
+      <thead><tr><th>Tháng</th><th class="r">Thu</th><th class="r">Chi</th><th class="r">Lợi nhuận</th></tr></thead>
+      <tbody>
+        {% for m in months %}
+        <tr{% if m.month == current_month %} class="now"{% endif %}><td>Tháng {{ m.month }}/{{ year }}</td><td class="r">{{ m.revenue|vnd }}</td><td class="r">{{ m.expense|vnd }}</td><td class="r {% if m.profit < 0 %}neg{% elif m.profit > 0 %}pos{% endif %}">{% if m.profit < 0 %}-{{ m.profit|vnd|cut:'-' }}{% else %}{{ m.profit|vnd }}{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><td>Cả năm</td><td class="r">{{ revenue_total|vnd }}</td><td class="r">{{ expense_total|vnd }}</td><td class="r {% if profit_total < 0 %}neg{% else %}pos{% endif %}">{% if profit_total < 0 %}-{{ profit_total|vnd|cut:'-' }}{% else %}{{ profit_total|vnd }}{% endif %}</td></tr></tfoot>
+    </table>
+  </div>
+</section>
+
+<section class="two-columns" style="margin-top:20px;">
+  <article class="panel">
+    <div class="panel-heading"><h2>Cơ cấu chi phí</h2></div>
+    {% for c in categories %}
+    <div class="fr-cat"><div class="fr-cat-top"><span class="ex-cat ex-cat-{{ c.code }}">{{ c.label }}</span><b>{{ c.total|vnd }} đ</b><small>{{ c.pct }}%</small></div><div class="fr-meter"><span class="ex-bar-{{ c.code }}" style="width:{{ c.pct|unlocalize }}%"></span></div></div>
+    {% empty %}<p class="muted">Chưa có khoản chi nào trong năm {{ year }}.</p>{% endfor %}
+  </article>
+  <article class="panel">
+    <div class="panel-heading"><h2>Theo tòa nhà</h2></div>
+    {% if per_building %}
+    <div class="table-wrap"><table class="fr-table">
+      <thead><tr><th>Tòa nhà</th><th class="r">Thu</th><th class="r">Chi</th><th class="r">Lợi nhuận</th></tr></thead>
+      <tbody>{% for row in per_building %}<tr><td>{{ row.building.name }}</td><td class="r">{{ row.revenue|vnd }}</td><td class="r">{{ row.expense|vnd }}</td><td class="r {% if row.profit < 0 %}neg{% else %}pos{% endif %}">{% if row.profit < 0 %}-{{ row.profit|vnd|cut:'-' }}{% else %}{{ row.profit|vnd }}{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="muted">Chưa có số liệu thu chi trong năm {{ year }}.</p>{% endif %}
+  </article>
+</section>
+<p class="muted" style="font-size:13px;margin-top:12px;">Doanh thu tính theo tiền thực thu (giao dịch thanh toán chưa hủy, kể cả cấn trừ từ tiền cọc) theo ngày thanh toán; chi phí theo ngày chi.</p>
+{% endblock %}

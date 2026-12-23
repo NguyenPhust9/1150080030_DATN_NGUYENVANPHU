@@ -22,6 +22,7 @@ from .deposits import (
     undo_deposit_receipt,
 )
 from .forms import DepositReceiveForm, DepositSettleForm
+from .handovers import handover_settlement_hint
 from .models import Contract
 from .permissions import get_accessible_buildings, get_accessible_contracts, is_tenant, require_operator
 
@@ -200,6 +201,7 @@ def deposit_settle(request, contract_id):
             "deduction_rows": rows,
             "deduction_kinds": DepositSettleForm.DEDUCTION_KINDS,
             "quick_deductions": DepositSettleForm.QUICK_DEDUCTIONS,
+            "handover_check": handover_settlement_hint(contract),
         },
     )
 

@@ -30,6 +30,7 @@
       <div><span>Giới tính</span><strong>{{ tenant.get_gender_display|default:"—" }}</strong></div>
       <div><span>CCCD/Hộ chiếu</span><strong>{{ tenant.identity_number|default:"—" }}</strong></div>
       <div><span>Nghề nghiệp</span><strong>{{ tenant.occupation|default:"—" }}</strong></div>
+      <div><span>Tạm trú</span><strong><a href="{% url 'residences' %}" style="color:inherit;">{{ tenant.get_residence_status_display }}</a>{% if tenant.residence_expires_on %} · đến {{ tenant.residence_expires_on|date:"d/m/Y" }}{% endif %}</strong></div>
       <div><span>Ngày cấp</span><strong>{% if tenant.identity_issued_date %}{{ tenant.identity_issued_date|date:"d/m/Y" }}{% else %}—{% endif %}</strong></div>
       <div><span>Liên hệ khẩn cấp</span><strong>{{ tenant.emergency_contact|default:"—" }}</strong></div>
       <div><span>Địa chỉ thường trú</span><strong>{{ tenant.permanent_address|default:"—" }}</strong></div>

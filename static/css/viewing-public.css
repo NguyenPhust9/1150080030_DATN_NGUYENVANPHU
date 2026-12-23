@@ -1,0 +1,19 @@
+/* Ô "Đặt lịch xem phòng" trên trang chi tiết phòng công khai */
+.viewing-box { margin-top: 18px; padding: 18px; border: 1px solid #fed7aa; border-radius: 14px; background: linear-gradient(180deg, #fff7ed 0%, #fff 70%); }
+.viewing-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.viewing-head > svg, .viewing-head > i { flex: none; width: 34px; height: 34px; padding: 7px; border-radius: 10px; background: #ea580c; color: #fff; }
+.viewing-head h2 { margin: 0; font-size: 18px; color: #431407; }
+.viewing-head p { margin: 2px 0 0; color: #78716c; font-size: 13.5px; }
+.viewing-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.viewing-form label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.viewing-form label > span { font-size: 13px; font-weight: 650; color: #431407; }
+.viewing-form input, .viewing-form select, .viewing-form textarea { width: 100%; font: inherit; font-size: 14px; }
+.viewing-form textarea { resize: vertical; }
+.viewing-form .wide { grid-column: 1 / -1; }
+.viewing-form .btn.wide { display: inline-flex; justify-content: center; align-items: center; gap: 8px; width: 100%; }
+.viewing-form .btn[disabled] { opacity: .6; cursor: wait; }
+.viewing-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.viewing-result { grid-column: 1 / -1; padding: 10px 12px; border-radius: 9px; font-size: 14px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; margin-bottom: 10px; }
+.viewing-form .viewing-result { margin-bottom: 0; }
+.viewing-result.error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+@media (max-width: 640px) { .viewing-form { grid-template-columns: 1fr; } }

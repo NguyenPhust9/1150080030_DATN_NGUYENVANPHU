@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/operations.css' %}?v=ops-c">{% endblock %}
+{% block page_title %}Chi phí vận hành{% endblock %}
+{% block content %}
+<div class="page-actions room-toolbar">
+  <form method="get" class="room-filters ex-filters">
+    <input name="q" value="{{ q }}" placeholder="Tìm nội dung, người nhận, phòng...">
+    <select name="building">
+      <option value="">Tất cả tòa nhà</option>
+      {% for b in buildings %}<option value="{{ b.id }}"{% if building_id == b.id|stringformat:'s' %} selected{% endif %}>{{ b.name }}</option>{% endfor %}
+    </select>
+    <select name="category">
+      <option value="">Mọi loại chi phí</option>
+      {% for code, label in category_choices %}<option value="{{ code }}"{% if category == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <input type="text" name="from" value="{{ date_from }}" data-vn-date="date" class="vn-date" placeholder="Từ ngày" inputmode="numeric" maxlength="10" aria-label="Từ ngày">
+    <input type="text" name="to" value="{{ date_to }}" data-vn-date="date" class="vn-date" placeholder="Đến ngày" inputmode="numeric" maxlength="10" aria-label="Đến ngày">
+    <button class="btn" type="submit">Lọc dữ liệu</button>
+    {% if q or building_id or category or date_from or date_to %}<a class="btn" href="{% url 'expenses' %}">Xóa lọc</a>{% endif %}
+  </form>
+  <div class="ex-top-actions">
+    <a class="btn" href="{% url 'finance-report' %}">Báo cáo thu chi</a>
+    <a class="btn primary" href="{% url 'expense-create' %}">+ Ghi khoản chi</a>
+  </div>
+</div>
+
+<section class="ex-summary">
+  <div class="panel ex-total"><span>Tổng chi (theo bộ lọc)</span><strong>{{ total|vnd }} đ</strong><small>{{ page_obj.paginator.count }} khoản chi</small></div>
+  <div class="panel ex-cats">
+    {% for c in by_category %}<span class="ex-cat ex-cat-{{ c.code }}">{{ c.label }} <b>{{ c.total|vnd }} đ</b></span>{% empty %}<span class="muted">Chưa có khoản chi nào.</span>{% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th class="row-number">STT</th><th>Ngày chi</th><th>Nội dung</th><th>Loại</th><th>Tòa nhà / Phòng</th><th>Chi cho</th><th style="text-align:right;">Số tiền</th><th>Thao tác</th></tr></thead>
+      <tbody>
+        {% for x in objects %}
+        <tr>
+          <td class="row-number">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          <td>{{ x.spent_on|date:"d/m/Y" }}</td>
+          <td style="white-space:normal;min-width:200px;">{{ x.description }}</td>
+          <td><span class="ex-cat ex-cat-{{ x.category }}">{{ x.get_category_display }}</span></td>
+          <td>{{ x.building.name }}{% if x.room %} · P.{{ x.room.number }}{% endif %}</td>
+          <td>{{ x.payee|default:"—" }}</td>
+          <td style="text-align:right;font-weight:700;">{{ x.amount|vnd }} đ</td>
+          <td class="ex-row-actions">
+            <a class="btn compact" href="{% url 'expense-update' x.id %}">Sửa</a>
+            <form method="post" action="{% url 'expense-delete' x.id %}" data-confirm="Xóa khoản chi “{{ x.description }}” ({{ x.amount|vnd }} đ)?" data-confirm-danger data-confirm-ok="Xóa">{% csrf_token %}<button class="btn compact ex-del" type="submit">Xóa</button></form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8">Chưa có khoản chi nào. Bấm <b>+ Ghi khoản chi</b> để ghi các chi phí sửa chữa, điện nước khu chung, internet, lương nhân viên...</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if page_obj.has_other_pages %}
+<nav class="pagination" aria-label="Phân trang">
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ building_id }}&category={{ category }}&from={{ date_from|urlencode }}&to={{ date_to|urlencode }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
+  <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ building_id }}&category={{ category }}&from={{ date_from|urlencode }}&to={{ date_to|urlencode }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

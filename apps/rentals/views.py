@@ -30,6 +30,7 @@ from .contract_document import build_contract_blocks, build_contract_docx
 from .date_widgets import parse_vn_date
 from .invoice_views import attach_actions, sheet_context, transfer_qr
 from .deposits import deposit_preview, deposit_totals, settlement_summary
+from .handovers import handover_rows
 from .invoice_builder import contract_meter_prices, create_invoice_from_lines, invoice_form_data
 from .chat_presence import offline_presence, presence_for_users
 from .reminders import mark_overdue_invoices, recently_reminded
@@ -870,7 +871,8 @@ def cloudinary_upload_signature(request):
     if scope in {"incidents", "receipts"}:
         _tenant_profile(request.user)
     else:
-        scope = "rooms"
+        if scope != "handovers":
+            scope = "rooms"
         _require_operator(request.user)
     cloudinary_url = os.getenv("CLOUDINARY_URL", "")
     parsed = urlparse(cloudinary_url)
@@ -1113,6 +1115,7 @@ def contract_detail(request, contract_id):
             "deposit_receive_form": DepositReceiveForm(contract=contract),
             "deposit_preview": deposit_preview(contract) if contract.deposit_status == Contract.DepositStatus.HELD else None,
             "deposit_summary": settlement_summary(contract) if contract.deposit_is_settled else None,
+            "handover_rows": handover_rows(contract),
         },
     )
 
@@ -1719,7 +1722,10 @@ def tenant_portal(request):
 @login_required
 def tenant_contracts(request):
     tenant = _tenant_profile(request.user)
-    objects = _tenant_contracts(tenant).select_related("room__building", "representative").order_by("-start_date")
+    objects = (
+        _tenant_contracts(tenant).select_related("room__building", "representative")
+        .prefetch_related("handovers").order_by("-start_date")
+    )
     return render(request, "tenant/contracts.html", {"tenant": tenant, "objects": objects})
 
 

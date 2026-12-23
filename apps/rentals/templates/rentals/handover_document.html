@@ -1,0 +1,133 @@
+{% load static %}<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Biên bản {{ handover.get_kind_display|lower }} {{ contract.code }}</title>
+<link rel="stylesheet" href="{% static 'css/toast.css' %}">
+<style>
+body { margin: 0; padding: 24px 16px; background: #f3f4f6; font-family: Arial, "Segoe UI", sans-serif; }
+.share-page { max-width: 800px; margin: 0 auto; }
+.share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.share-bar .spacer { flex: 1; }
+.share-bar a, .share-bar button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; color: #111827; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.share-bar .primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.share-card { background: #fff; border-radius: 12px; padding: 28px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.flash { max-width: 800px; margin: 0 auto 12px; padding: 10px 14px; border-radius: 8px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 14px; }
+.flash.error { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+.inv-sheet .ho-cond { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: #ecfdf5; color: #047857; }
+.inv-sheet .ho-cond.worn { background: #fffbeb; color: #b45309; }
+.inv-sheet .ho-cond.damaged { background: #fef2f2; color: #b91c1c; }
+.inv-sheet .ho-cond.missing { background: #f3f4f6; color: #374151; text-decoration: line-through; }
+.inv-sheet .s-table tr.worse td { background: #fef2f2 !important; }
+.inv-sheet .ho-meters { display: flex; gap: 12px; margin-top: 14px; }
+.inv-sheet .ho-meters div { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.inv-sheet .ho-meters span { display: block; color: var(--muted); font-size: 12px; }
+.inv-sheet .ho-meters b { font-size: 17px; }
+.inv-sheet .ho-meters small { display: block; color: var(--muted); font-size: 11.5px; }
+.inv-sheet .ho-gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+.inv-sheet .ho-gallery img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+@media print { body { background: #fff; padding: 0; } .share-bar, .flash { display: none; } .share-card { box-shadow: none; padding: 0; } }
+@media (max-width: 600px) { .share-card { padding: 16px; } .inv-sheet .ho-gallery { grid-template-columns: repeat(2, 1fr); } .inv-sheet .ho-meters { flex-direction: column; } }
+</style>
+</head>
+<body>
+{% for message in messages %}<div class="flash{% if message.tags == 'error' %} error{% endif %}">{{ message }}</div>{% endfor %}
+<main class="share-page">
+  <div class="share-bar" data-invoice='{"code": "{{ contract.code|escapejs }}", "filePrefix": "bien-ban-{{ kind_slug }}"}'>
+    {% if is_tenant %}
+    <a href="{% url 'tenant-contracts' %}">← Hợp đồng của tôi</a>
+    {% else %}
+    <a href="{% url 'contract-detail' contract.id %}#ban-giao">← Về hợp đồng {{ contract.code }}</a>
+    <a href="{% url 'handover-edit' contract.id kind_slug %}">Sửa biên bản</a>
+    {% endif %}
+    <span class="spacer"></span>
+    <button type="button" onclick="window.print()">In biên bản</button>
+    <button type="button" data-invoice-action="copy-image" data-pdf-source="page">Sao chép ảnh</button>
+    <button type="button" class="primary" data-invoice-action="pdf" data-pdf-source="page">Xuất PDF</button>
+  </div>
+  <div class="share-card">
+    <div class="inv-sheet">
+    {% include "includes/sheet_style.html" %}
+      <header class="s-top">
+        <div class="s-org">
+          <div class="s-org-name">{{ room.building.name }}</div>
+          {% if room.building.address %}<p>Địa chỉ: {{ room.building.address }}</p>{% endif %}
+          {% if owner_name %}<p>Chủ nhà: {{ owner_name }}{% if owner_phone %} · ĐT: {{ owner_phone }}{% endif %}</p>{% endif %}
+        </div>
+        <div class="s-title">
+          <h1>BIÊN BẢN</h1>
+          <div class="sub">Bàn giao phòng · {{ handover.get_kind_display }}</div>
+          <table>
+            <tr><td>Hợp đồng</td><td>{{ contract.code }}</td></tr>
+            <tr><td>Phòng</td><td>{{ room.number }}</td></tr>
+            <tr><td>Ngày bàn giao</td><td>{{ handover.handover_date|date:"d/m/Y" }}</td></tr>
+          </table>
+        </div>
+      </header>
+
+      <section class="s-parties">
+        <div class="s-party">
+          <div class="s-label">{% if handover.kind == 'check_in' %}Bên giao (chủ nhà){% else %}Bên nhận lại (chủ nhà){% endif %}</div>
+          <p class="name">{{ owner_name|default:"—" }}</p>
+          {% if owner_phone %}<div class="s-kv"><span>Điện thoại</span><b>{{ owner_phone }}</b></div>{% endif %}
+        </div>
+        <div class="s-party">
+          <div class="s-label">{% if handover.kind == 'check_in' %}Bên nhận (khách thuê){% else %}Bên trả (khách thuê){% endif %}</div>
+          <p class="name">{{ contract.representative.full_name }}</p>
+          {% if contract.representative.phone %}<div class="s-kv"><span>Điện thoại</span><b>{{ contract.representative.phone }}</b></div>{% endif %}
+          <div class="s-kv"><span>Thời hạn thuê</span><b>{{ contract.start_date|date:"d/m/Y" }} – {{ contract.effective_end_date|date:"d/m/Y" }}</b></div>
+        </div>
+      </section>
+
+      <div class="ho-meters">
+        <div><span>Chỉ số điện</span>{% if handover.electricity_reading is not None %}<b>{{ handover.electricity_reading|floatformat:"-2" }}</b> kWh{% else %}<b>—</b>{% endif %}{% if compare and compare.electricity_used is not None %}<small>Đã dùng {{ compare.electricity_used|floatformat:"-2" }} kWh từ lúc nhận phòng</small>{% endif %}</div>
+        <div><span>Chỉ số nước</span>{% if handover.water_reading is not None %}<b>{{ handover.water_reading|floatformat:"-2" }}</b> m³{% else %}<b>—</b>{% endif %}{% if compare and compare.water_used is not None %}<small>Đã dùng {{ compare.water_used|floatformat:"-2" }} m³ từ lúc nhận phòng</small>{% endif %}</div>
+        <div><span>Chìa khóa / thẻ từ</span><b>{{ handover.key_count|default_if_none:"—" }}</b>{% if handover.key_count is not None %} chiếc{% endif %}</div>
+      </div>
+
+      {% if compare %}
+      <table class="s-table">
+        <thead><tr><th class="c">STT</th><th>Tài sản</th><th>Khi nhận phòng</th><th>Khi trả phòng</th><th>Ghi chú</th></tr></thead>
+        <tbody>
+          {% for row in compare.rows %}
+          <tr{% if row.worse %} class="worse"{% endif %}><td class="c">{{ forloop.counter }}</td><td>{{ row.name }}</td><td>{{ row.before }}</td><td><b>{{ row.after }}</b></td><td>{{ row.note|default:"" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <table class="s-table">
+        <thead><tr><th class="c">STT</th><th>Tài sản, trang thiết bị</th><th>Tình trạng</th><th>Ghi chú</th></tr></thead>
+        <tbody>
+          {% for item in handover.labeled_items %}
+          <tr><td class="c">{{ forloop.counter }}</td><td>{{ item.name }}</td><td><span class="ho-cond {{ item.condition }}">{{ item.label }}</span></td><td>{{ item.note|default:"" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
+      {% if compare %}
+      <div class="s-note">{% if compare.worse %}Có {{ compare.worse|length }} tài sản xuống cấp / hư hỏng / thiếu so với lúc nhận phòng (tô đỏ). Chi phí khắc phục được trao đổi và khấu trừ khi quyết toán tiền cọc.{% else %}Tài sản được bàn giao lại đầy đủ, tình trạng không xấu đi so với lúc nhận phòng.{% endif %}</div>
+      {% endif %}
+      {% if handover.notes %}<div class="s-note">{{ handover.notes }}</div>{% endif %}
+
+      {% if handover.photos %}
+      <div class="s-caption">Ảnh hiện trạng ({{ handover.photos|length }})</div>
+      <div class="ho-gallery">{% for p in handover.photos %}<a href="{{ p.url }}" target="_blank" rel="noopener"><img src="{{ p.url }}" alt="Ảnh hiện trạng {{ forloop.counter }}" crossorigin="anonymous"></a>{% endfor %}</div>
+      {% endif %}
+
+      <section class="s-sign">
+        <div><b>Khách thuê</b><small>(Ký, ghi rõ họ tên)</small><p class="who">{{ contract.representative.full_name }}</p></div>
+        <div><b>Chủ nhà</b><small>(Ký, ghi rõ họ tên)</small><p class="who">{{ owner_name }}</p></div>
+      </section>
+      <footer class="s-foot">
+        <span>Hai bên đã kiểm tra và thống nhất tình trạng phòng như trên.</span>
+        <span>Lập ngày {{ handover.created_at|date:"d/m/Y" }}</span>
+      </footer>
+    </div>
+  </div>
+</main>
+<script src="{% static 'js/invoice-actions.js' %}?v=inv-j" data-h2c="{% static 'vendor/html2canvas.min.js' %}" data-jspdf="{% static 'vendor/jspdf.umd.min.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/operations.css' %}?v=ops-c">{% endblock %}
+{% block page_title %}Chuyển phòng · {{ contract.code }}{% endblock %}
+{% block content %}
+<div class="page-actions">
+  <a class="btn" href="{% url 'contract-detail' contract.id %}">← Về hợp đồng {{ contract.code }}</a>
+</div>
+
+<section class="panel tr-from">
+  <div>
+    <span class="muted">Đang ở</span>
+    <strong>Phòng {{ contract.room.number }} · {{ contract.room.building.name }}</strong>
+    <small>{{ contract.representative.full_name }} · {{ people }} người · {{ contract.monthly_rent|vnd }} đ/tháng · HĐ đến {{ contract.end_date|date:"d/m/Y" }}</small>
+  </div>
+  <i data-lucide="arrow-right-left"></i>
+  <div>
+    <span class="muted">Tiền cọc</span>
+    <strong>{% if deposit_held %}{{ contract.deposit_received_amount|vnd }} đ đang giữ{% else %}{{ contract.get_deposit_status_display }}{% endif %}</strong>
+    <small>{% if deposit_held %}Sẽ chuyển nguyên sang hợp đồng mới{% else %}Không có tiền cọc để chuyển{% endif %}</small>
+  </div>
+</section>
+
+<form method="post" class="panel tr-form" id="transfer-form" novalidate
+      data-confirm="Xác nhận chuyển phòng? Hợp đồng {{ contract.code }} sẽ được thanh lý và lập hợp đồng mới ở phòng được chọn." data-confirm-ok="Chuyển phòng">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert error">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+  {{ rooms|json_script:"transfer-room-data" }}
+
+  <h3 class="tr-step"><span>1</span>Phòng mới</h3>
+  <div class="tr-grid">
+    {% include "includes/form_field.html" with field=form.new_room wide=True %}
+    {% include "includes/form_field.html" with field=form.transfer_date %}
+    {% include "includes/form_field.html" with field=form.end_date %}
+    {% include "includes/form_field.html" with field=form.monthly_rent %}
+    {% include "includes/form_field.html" with field=form.deposit_amount %}
+  </div>
+  <p class="tr-hint" id="transfer-hint" hidden></p>
+
+  <h3 class="tr-step"><span>2</span>Chốt điện nước</h3>
+  <div class="tr-grid">
+    {% include "includes/form_field.html" with field=form.electricity_end %}
+    {% include "includes/form_field.html" with field=form.water_end %}
+    {% include "includes/form_field.html" with field=form.electricity_start %}
+    {% include "includes/form_field.html" with field=form.water_start %}
+  </div>
+
+  <h3 class="tr-step"><span>3</span>Thanh lý phòng cũ</h3>
+  <label class="tr-check">{{ form.settle }} {{ form.settle.label }}</label>
+  <div class="tr-grid">{% include "includes/form_field.html" with field=form.reason wide=True %}</div>
+
+  <ul class="tr-summary">
+    <li>Hợp đồng {{ contract.code }} kết thúc vào <b>ngày trước ngày chuyển</b>, phòng {{ contract.room.number }} chuyển sang dọn dẹp.</li>
+    <li>Lập hợp đồng mới ở phòng được chọn, người ở cùng và dịch vụ đang dùng được chuyển theo.</li>
+    {% if deposit_held %}<li>Tiền cọc {{ contract.deposit_received_amount|vnd }} đ chuyển sang hợp đồng mới, không cần hoàn rồi thu lại.</li>{% endif %}
+    <li>Khách thuê nhận thông báo về phòng mới.</li>
+  </ul>
+  <div class="tr-actions"><button type="submit" class="btn primary">Chuyển phòng</button></div>
+</form>
+<script>
+(function () {
+  const rooms = Object.fromEntries(JSON.parse(document.getElementById("transfer-room-data").textContent).map(r => [r.id, r]));
+  const select = document.getElementById("id_new_room");
+  const rent = document.getElementById("id_monthly_rent");
+  const deposit = document.getElementById("id_deposit_amount");
+  const hint = document.getElementById("transfer-hint");
+  const people = {{ people }};
+  const held = {% if deposit_held %}{{ contract.deposit_received_amount|unlocalize }}{% else %}null{% endif %};
+  const fmt = v => v ? Number(v).toLocaleString("vi-VN") : "";
+  const digits = el => Number(el.value.replace(/\D/g, "")) || 0;
+  function update(fill) {
+    const room = rooms[select.value];
+    if (room && fill) { rent.value = fmt(room.rent); deposit.value = fmt(room.deposit); }
+    const notes = [];
+    if (room && room.max && people > room.max) notes.push(`⚠ Phòng này tối đa ${room.max} người, hợp đồng đang có ${people} người.`);
+    if (held !== null && deposit.value) {
+      const diff = digits(deposit) - Math.round(held);
+      if (diff > 0) notes.push(`Khách cần đóng thêm ${fmt(diff)} đ tiền cọc.`);
+      else if (diff < 0) notes.push(`Tiền cọc thừa ${fmt(-diff)} đ so với phòng mới.`);
+    }
+    hint.hidden = !notes.length;
+    hint.textContent = notes.join(" ");
+  }
+  select.addEventListener("change", () => update(true));
+  [rent, deposit].forEach(el => el.addEventListener("input", () => { el.value = fmt(el.value.replace(/\D/g, "")); update(false); }));
+  update(!rent.value);
+})();
+</script>
+{% endblock %}

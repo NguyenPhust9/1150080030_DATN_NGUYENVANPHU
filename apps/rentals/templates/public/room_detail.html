@@ -1,5 +1,8 @@
 {% extends "public/base.html" %}
+{% load static %}
 {% block title %}Phòng {{ room.number }} - {{ room.building.name }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/vn-date.css' %}?v=vn-a"><link rel="stylesheet" href="{% static 'css/viewing-public.css' %}?v=ops-a">{% endblock %}
+{% block extra_js %}<script src="{% static 'js/vn-date.js' %}?v=vn-a"></script><script src="{% static 'js/viewing-request.js' %}?v=ops-a"></script>{% endblock %}
 {% block content %}
 <section class="public-section room-detail">
   <nav class="detail-breadcrumb" aria-label="Đường dẫn"><a href="{% url 'public-home' %}">Trang chủ</a><i data-lucide="chevron-right"></i><a href="{% url 'public-rooms' %}">Tìm phòng</a><i data-lucide="chevron-right"></i><span>{{ room.building.name }}</span><i data-lucide="chevron-right"></i><strong>Phòng {{ room.number }}</strong></nav>
@@ -33,6 +36,23 @@
       <h2>Tiện nghi</h2><div class="amenity-list">{% for item in amenities %}<span><i data-lucide="{{ item.icon }}"></i>{{ item.name }}</span>{% empty %}<span><i data-lucide="circle-ellipsis"></i>Đang cập nhật</span>{% endfor %}</div>
       {% if room.description %}<h2>Mô tả</h2><p class="detail-description">{{ room.description|linebreaksbr }}</p>{% endif %}
       <div class="contact-card"><span class="contact-avatar">{{ contact.get_full_name|default:contact.username|first|upper }}</span><div class="contact-info"><small>Người liên hệ</small><strong>{{ contact.get_full_name|default:contact.username }}</strong><span>{{ contact.get_role_display }}</span></div><div class="contact-actions"><a class="btn primary" href="tel:0902966704"><i data-lucide="phone"></i> Gọi 0902966704</a><a class="btn" href="mailto:1150080030@sv.hcmunre.edu.vn"><i data-lucide="mail"></i> 1150080030@sv.hcmunre.edu.vn</a></div></div>
+      <section class="viewing-box" id="dat-lich">
+        <div class="viewing-head"><i data-lucide="calendar-check"></i><div><h2>Đặt lịch xem phòng</h2><p>Để lại thông tin, chúng tôi sẽ gọi lại xác nhận giờ hẹn. Miễn phí, không cần tài khoản.</p></div></div>
+        {% if request.GET.datlich == 'ok' %}<div class="viewing-result ok">Đã gửi yêu cầu đặt lịch. Chúng tôi sẽ gọi lại để xác nhận giờ xem phòng.</div>{% elif request.GET.datlich == 'loi' %}<div class="viewing-result error">Chưa gửi được yêu cầu: thông tin chưa hợp lệ hoặc bạn gửi quá nhiều lần. Vui lòng kiểm tra lại hoặc gọi 0902966704.</div>{% endif %}
+        <form method="post" action="{% url 'public-viewing-request' room.id %}" class="viewing-form" id="viewing-form" novalidate>
+          {% csrf_token %}
+          <div class="viewing-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <label><span>Họ tên *</span><input type="text" name="full_name" maxlength="120" required autocomplete="name" placeholder="Nguyễn Văn A"></label>
+          <label><span>Số điện thoại *</span><input type="tel" name="phone" maxlength="15" required autocomplete="tel" inputmode="tel" placeholder="09xx xxx xxx"></label>
+          <label><span>Ngày muốn xem *</span><input type="text" name="preferred_date" data-vn-date="date" class="vn-date" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" required></label>
+          <label><span>Khung giờ</span><select name="time_slot"><option value="morning">Buổi sáng (8h – 11h)</option><option value="afternoon">Buổi chiều (13h – 17h)</option><option value="evening">Buổi tối (18h – 20h)</option></select></label>
+          <label><span>Số người ở</span><input type="number" name="occupants" min="1" max="{{ room.max_occupants|default:10 }}" value="1"></label>
+          <label><span>Email</span><input type="email" name="email" maxlength="254" autocomplete="email" placeholder="Không bắt buộc"></label>
+          <label class="wide"><span>Lời nhắn</span><textarea name="message" rows="2" maxlength="1000" placeholder="VD: Tôi muốn hỏi thêm về chỗ để xe máy"></textarea></label>
+          <div class="viewing-result" id="viewing-result" role="status" hidden></div>
+          <button type="submit" class="btn primary wide" id="viewing-submit"><i data-lucide="send"></i> Gửi yêu cầu đặt lịch</button>
+        </form>
+      </section>
     </article>
   </div>
   {% if related_rooms %}<section class="related-rooms"><div class="related-heading"><div><span class="eyebrow">CÓ THỂ BẠN QUAN TÂM</span><h2>Phòng tương tự</h2><p>Các phòng còn trống có vị trí và mức giá gần với lựa chọn của bạn.</p></div><a href="{% url 'public-rooms' %}">Xem tất cả</a></div><div class="room-grid related-room-grid">{% for room in related_rooms %}{% include "public/room_card.html" %}{% endfor %}</div></section>{% endif %}

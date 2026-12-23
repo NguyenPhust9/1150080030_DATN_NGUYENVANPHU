@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/deposits.css' %}?v=dep-a">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/deposits.css' %}?v=dep-b"><link rel="stylesheet" href="{% static 'css/operations.css' %}?v=ops-c">{% endblock %}
 {% block page_title %}Quyết toán tiền cọc {{ contract.code }}{% endblock %}
 {% block content %}
 <div class="dep-page">
@@ -27,6 +27,25 @@
         <small>Thu ngày {{ contract.deposit_received_date|date:"d/m/Y" }} · {{ contract.get_deposit_received_method_display|default:"—" }}</small>
       </div>
     </section>
+
+    {% with hc=handover_check %}
+    <section class="panel ho-settle{% if hc.flagged %} warn{% endif %}">
+      <div class="ho-settle-head">
+        <b><i data-lucide="clipboard-check"></i> Biên bản trả phòng</b>
+        {% if hc.check_out %}<a class="btn compact" href="{% url 'handover-document' contract.id hc.slug_out %}" target="_blank" rel="noopener">Xem biên bản</a>
+        {% else %}<a class="btn compact primary" href="{% url 'handover-edit' contract.id hc.slug_out %}">Lập biên bản trả phòng</a>{% endif %}
+      </div>
+      {% if not hc.check_out %}
+      <p class="muted">Chưa có biên bản trả phòng. Nên lập biên bản (đối chiếu tài sản, chốt số điện nước) trước khi quyết toán cọc.</p>
+      {% elif hc.flagged %}
+      <p>Có <b>{{ hc.flagged|length }}</b> tài sản hư hỏng / thiếu so với lúc nhận phòng — cân nhắc thêm vào mục <b>Khấu trừ khác</b>:</p>
+      <ul class="ho-flagged">{% for row in hc.flagged %}<li><b>{{ row.name }}</b>{% if row.before %}: {{ row.before }} → {% else %}: {% endif %}<span>{{ row.after }}</span>{% if row.note %} · {{ row.note }}{% endif %}</li>{% endfor %}</ul>
+      {% else %}
+      <p class="muted">Tài sản bàn giao lại đầy đủ, không có hư hỏng so với lúc nhận phòng.</p>
+      {% endif %}
+      {% if hc.compare and hc.compare.electricity_used is not None %}<p class="muted">Điện đã dùng trong thời gian thuê: {{ hc.compare.electricity_used|floatformat:"-2" }} kWh{% if hc.compare.water_used is not None %} · Nước: {{ hc.compare.water_used|floatformat:"-2" }} m³{% endif %}</p>{% endif %}
+    </section>
+    {% endwith %}
 
     <section class="panel">
       <h3 class="dep-step"><span>1</span>Cấn trừ công nợ hóa đơn</h3>

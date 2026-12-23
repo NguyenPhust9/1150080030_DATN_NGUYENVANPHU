@@ -33,6 +33,24 @@ def unread_notifications_count(context):
 
 
 @register.simple_tag(takes_context=True)
+def new_viewings_count(context):
+    """Số yêu cầu xem phòng mới chưa xử lý (chỉ cho người quản lý)."""
+    request = context.get("request")
+    user = getattr(request, "user", None) or context.get("user")
+    if not user or not getattr(user, "is_authenticated", False) or getattr(user, "role", "") == "tenant":
+        return 0
+    from apps.rentals.models import ViewingRequest
+    from apps.rentals.permissions import get_accessible_buildings
+
+    try:
+        return ViewingRequest.objects.filter(
+            status=ViewingRequest.Status.NEW, room__building__in=get_accessible_buildings(user)
+        ).count()
+    except Exception:  # noqa: BLE001 - menu không được làm hỏng trang
+        return 0
+
+
+@register.simple_tag(takes_context=True)
 def pending_claims_count(context):
     """Số lần khách báo chuyển khoản đang chờ xác nhận (chỉ cho người quản lý)."""
     request = context.get("request")

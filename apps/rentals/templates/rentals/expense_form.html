@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/operations.css' %}?v=ops-c">{% endblock %}
+{% block page_title %}{% if expense %}Sửa khoản chi{% else %}Ghi khoản chi mới{% endif %}{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <h1>{% if expense %}Sửa khoản chi{% else %}Ghi khoản chi mới{% endif %}</h1>
+  <form method="post" id="expense-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert error">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>{% endif %}
+    {% for field in form %}
+    <p>
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+      <span class="ex-field">{{ field }}{% for e in field.errors %}<small class="ex-error">{{ e }}</small>{% endfor %}</span>
+    </p>
+    {% endfor %}
+    <div class="actions">
+      <button class="btn primary" type="submit">Lưu khoản chi</button>
+      <a class="btn" href="{% url 'expenses' %}">Quay lại</a>
+    </div>
+  </form>
+</section>
+<script>
+(function () {
+  const building = document.getElementById("id_building");
+  const room = document.getElementById("id_room");
+  const amount = document.getElementById("id_amount");
+  if (building && room) {
+    const options = [...room.options].map(o => ({ value: o.value, text: o.text }));
+    const names = Object.fromEntries([...building.options].map(o => [o.value, o.text]));
+    const sync = () => {
+      const current = room.value;
+      const prefix = names[building.value] ? names[building.value] + " · " : null;
+      room.replaceChildren(...options.filter(o => !o.value || !prefix || o.text.startsWith(prefix)).map(o => new Option(o.text, o.value, false, o.value === current)));
+    };
+    building.addEventListener("change", sync);
+    sync();
+  }
+  if (amount) {
+    const fmt = () => {
+      const digits = amount.value.replace(/\D/g, "");
+      amount.value = digits ? Number(digits).toLocaleString("vi-VN") : "";
+    };
+    amount.addEventListener("input", fmt);
+    fmt();
+  }
+})();
+</script>
+{% endblock %}
