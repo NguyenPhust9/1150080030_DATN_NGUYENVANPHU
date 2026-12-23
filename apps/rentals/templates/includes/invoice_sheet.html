@@ -66,6 +66,19 @@
       </div>
       {% endif %}
       {% if invoice.notes %}<div class="s-note">{{ invoice.notes }}</div>{% endif %}
+      {% if transfer_qr %}
+      <div class="s-qr">
+        <img src="{{ transfer_qr.image }}" alt="Mã VietQR chuyển khoản {{ transfer_qr.amount|vnd }} đ" width="120" height="120">
+        <div>
+          <div class="s-label">Quét mã để chuyển khoản</div>
+          <p><span>Ngân hàng</span> <b>{{ transfer_qr.bank_name }}</b></p>
+          <p><span>Số tài khoản</span> <b>{{ transfer_qr.account }}</b></p>
+          {% if transfer_qr.account_name %}<p><span>Chủ tài khoản</span> <b>{{ transfer_qr.account_name }}</b></p>{% endif %}
+          <p><span>Số tiền</span> <b>{{ transfer_qr.amount|vnd }} đ</b></p>
+          <p><span>Nội dung</span> <b>{{ transfer_qr.info }}</b></p>
+        </div>
+      </div>
+      {% endif %}
     </div>
     <table class="s-totals">
       <tr><td>Cộng tiền</td><td>{{ invoice.subtotal|vnd }} đ</td></tr>

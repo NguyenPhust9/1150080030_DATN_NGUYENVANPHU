@@ -122,3 +122,11 @@ def vnd_words(value):
         return "Không đồng"
     text = " ".join(_read_number(number)) + " đồng"
     return text[0].upper() + text[1:]
+
+
+@register.simple_tag
+def vietqr_account():
+    """Tài khoản nhận chuyển khoản (ngân hàng, số tài khoản, chủ tài khoản) để hiển thị cạnh mã QR."""
+    from apps.rentals.vietqr import account_info
+
+    return account_info()

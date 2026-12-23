@@ -66,6 +66,7 @@ urlpatterns = [
     path("hoa-don/<uuid:invoice_id>/phieu/", invoice_views.invoice_sheet, name="invoice-sheet"),
     path("hoa-don/<uuid:invoice_id>/tai-html/", invoice_views.invoice_download_html, name="invoice-download-html"),
     path("hoa-don/<uuid:invoice_id>/thanh-toan/", invoice_views.invoice_pay, name="invoice-pay"),
+    path("hoa-don/<uuid:invoice_id>/qr/", invoice_views.invoice_qr, name="invoice-qr"),
     path("xem-hoa-don/<str:token>/", invoice_views.invoice_share, name="invoice-share"),
     path("xem-hoa-don/<str:token>/tai-html/", invoice_views.invoice_share_html, name="invoice-share-html"),
     path("hoa-don/<uuid:invoice_id>/muc/them/", views.invoice_item_add, name="invoice-item-add"),

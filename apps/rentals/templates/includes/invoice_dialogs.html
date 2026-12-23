@@ -53,6 +53,18 @@
 
     <div class="inv-pay-transfer" data-pay-transfer hidden>
       <h4>Thông tin chuyển khoản</h4>
+      {% vietqr_account as bank %}{% if bank %}
+      <div class="inv-pay-qr">
+        <img data-pay-qr alt="Mã VietQR chuyển khoản" width="132" height="132">
+        <div>
+          <strong>Quét mã bằng app ngân hàng</strong>
+          <p>{{ bank.bank_name }} · <b>{{ bank.account }}</b></p>
+          {% if bank.account_name %}<p>{{ bank.account_name }}</p>{% endif %}
+          <p>Số tiền: <b data-pay-qr-amount></b></p>
+          <p>Nội dung: <b data-pay-qr-info></b></p>
+        </div>
+      </div>
+      {% endif %}
       <div class="inv-pay-row">
         <div class="inv-pay-field"><label for="pay-bank">Ngân hàng / Ví</label><input id="pay-bank" class="form-control" name="bank" maxlength="60" placeholder="Ví dụ: Vietcombank, MoMo..."></div>
         <div class="inv-pay-field"><label for="pay-ref">Số giao dịch / Mã tham chiếu</label><input id="pay-ref" class="form-control" name="reference" maxlength="100" placeholder="Mã giao dịch từ ngân hàng"></div>
@@ -71,4 +83,4 @@
   </form>
 </dialog>
 
-<script src="{% static 'js/invoice-actions.js' %}?v=inv-i" data-h2c="{% static 'vendor/html2canvas.min.js' %}" data-jspdf="{% static 'vendor/jspdf.umd.min.js' %}"></script>
+<script src="{% static 'js/invoice-actions.js' %}?v=inv-j" data-h2c="{% static 'vendor/html2canvas.min.js' %}" data-jspdf="{% static 'vendor/jspdf.umd.min.js' %}"></script>

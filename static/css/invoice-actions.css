@@ -88,3 +88,10 @@
   .inv-paper .inv-sheet .s-table td { font-size: 11.5px; }
   .inv-paper .inv-sheet .s-table .c { width: 28px; }
 }
+
+/* Mã VietQR trong popup thanh toán */
+.inv-pay-qr { display: flex; gap: 14px; align-items: center; margin: 4px 0 12px; padding: 10px; border-radius: 10px; background: #fff; border: 1px solid #bbf7d0; }
+.inv-pay-qr img { flex: none; width: 132px; height: 132px; image-rendering: pixelated; transition: opacity .2s; }
+.inv-pay-qr strong { display: block; color: #166534; margin-bottom: 4px; }
+.inv-pay-qr p { margin: 2px 0; font-size: 13px; color: #334155; }
+@media (max-width: 480px) { .inv-pay-qr { flex-direction: column; align-items: flex-start; } }

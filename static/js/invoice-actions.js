@@ -154,10 +154,28 @@
     payDlg.querySelector("[data-pay-balance]").textContent = fmt(data.balance);
     payDlg.querySelector("[data-pay-max]").textContent = fmt(data.balance);
     form.dataset.balance = data.balance;
+    form.dataset.qrUrl = data.qrUrl || "";
+    form.dataset.code = data.code;
     form.reset();
     form.querySelector("[name=paid_date]").value = form.dataset.today;
     setMode(form, "full");
+    syncBank(form);
     payDlg.showModal();
+  }
+  // Mã VietQR theo số tiền đang nhập (tải lại ảnh sau khi ngừng gõ).
+  let qrTimer = null;
+  function updateQr(form) {
+    const img = form.querySelector("[data-pay-qr]");
+    if (!img || !form.dataset.qrUrl) return;
+    clearTimeout(qrTimer);
+    const amount = Math.round(Number(form.querySelector("[name=amount]").value) || 0);
+    const balance = Math.round(Number(form.dataset.balance || 0));
+    const valid = amount > 0 && amount <= balance;
+    form.querySelector("[data-pay-qr-amount]").textContent = valid ? fmt(amount) : "—";
+    form.querySelector("[data-pay-qr-info]").textContent = form.dataset.code || "";
+    img.style.opacity = valid ? "1" : ".25";
+    if (!valid || form.querySelector("[data-pay-transfer]").hidden) return;
+    qrTimer = setTimeout(() => { img.src = `${form.dataset.qrUrl}?amount=${amount}`; }, 300);
   }
   function setMode(form, mode) {
     const amount = form.querySelector("[name=amount]");
@@ -173,10 +191,12 @@
       amount.focus();
     }
     form.querySelector("[data-pay-amount-text]").textContent = amount.value ? fmt(amount.value) : "";
+    updateQr(form);
   }
   function syncBank(form) {
     const method = form.querySelector("[name=method]").value;
     form.querySelector("[data-pay-transfer]").hidden = !(method === "transfer" || method === "ewallet");
+    updateQr(form);
   }
   if (payDlg) {
     const form = payDlg.querySelector("form");
@@ -186,6 +206,7 @@
     });
     form.querySelector("[name=amount]").addEventListener("input", (e) => {
       form.querySelector("[data-pay-amount-text]").textContent = e.target.value ? fmt(e.target.value) : "";
+      updateQr(form);
     });
     form.addEventListener("submit", (e) => {
       const amount = Number(form.querySelector("[name=amount]").value);

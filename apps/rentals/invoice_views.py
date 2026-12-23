@@ -1,8 +1,11 @@
 """Thao tác hóa đơn chuyển từ QL_PhongTro: xem nhanh, thanh toán toàn phần/một phần, chỉnh sửa,
 sao chép link, xuất PDF và tải HTML."""
 
+import io
 import json
+from decimal import Decimal, InvalidOperation
 
+import segno
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core import signing
@@ -19,6 +22,7 @@ from .forms import InvoiceEditForm, InvoicePaymentForm
 from .models import Invoice, MeterReading
 from .permissions import get_accessible_invoices, require_operator
 from .services import EDITABLE_INVOICE_STATUSES, find_meter_reading, record_payment, update_invoice
+from .vietqr import payment_qr
 
 SHARE_SALT = "rentals.invoice-share"
 PAYABLE_STATUSES = (Invoice.Status.ISSUED, Invoice.Status.OVERDUE, Invoice.Status.PARTIAL)
@@ -47,6 +51,7 @@ def attach_actions(request, invoice):
         "htmlUrl": reverse("invoice-download-html", args=[invoice.pk]),
         "detailUrl": reverse("invoice-detail", args=[invoice.pk]),
         "payUrl": reverse("invoice-pay", args=[invoice.pk]),
+        "qrUrl": reverse("invoice-qr", args=[invoice.pk]),
         "shareUrl": share_url(request, invoice),
     })
     return invoice
@@ -79,6 +84,34 @@ def invoice_status(invoice):
             "label": invoice.get_status_display(), "overdue": overdue}
 
 
+def transfer_qr(invoice, amount=None):
+    """QR chuyển khoản cho số còn nợ (hoặc số tiền chỉ định) của hóa đơn đã phát hành."""
+    if invoice.status not in PAYABLE_STATUSES or invoice.balance <= 0:
+        return None
+    return payment_qr(amount or invoice.balance, invoice.code)
+
+
+@login_required
+@require_GET
+def invoice_qr(request, invoice_id):
+    """Ảnh QR cho popup thanh toán: số tiền theo ô nhập (không vượt số còn nợ)."""
+    invoice = _operator_invoice(request, invoice_id)
+    try:
+        amount = Decimal(request.GET.get("amount") or invoice.balance)
+    except (InvalidOperation, ValueError):
+        amount = invoice.balance
+    amount = min(max(amount, Decimal("0")), invoice.balance)
+    qr = transfer_qr(invoice, amount)
+    if qr is None:
+        raise Http404
+    payload = segno.make(qr["payload"], error="m", micro=False)
+    buffer = io.BytesIO()
+    payload.save(buffer, kind="png", scale=6, border=2)
+    response = HttpResponse(buffer.getvalue(), content_type="image/png")
+    response["Cache-Control"] = "private, max-age=300"
+    return response
+
+
 def sheet_context(invoice):
     contract = invoice.contract
     owner = contract.room.building.owner
@@ -94,6 +127,7 @@ def sheet_context(invoice):
         "water": _meter(contract, MeterReading.MeterType.WATER, invoice.period),
         "status": invoice_status(invoice),
         "printed_at": timezone.localtime(),
+        "transfer_qr": transfer_qr(invoice),
     }
 
 

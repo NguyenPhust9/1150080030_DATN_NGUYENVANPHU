@@ -28,7 +28,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 from .contract_document import build_contract_blocks, build_contract_docx
 from .date_widgets import parse_vn_date
-from .invoice_views import attach_actions, sheet_context
+from .invoice_views import attach_actions, sheet_context, transfer_qr
 from .deposits import deposit_preview, deposit_totals, settlement_summary
 from .invoice_builder import contract_meter_prices, create_invoice_from_lines, invoice_form_data
 from .chat_presence import offline_presence, presence_for_users
@@ -1746,7 +1746,9 @@ def tenant_invoice_detail(request, invoice_id):
         pk=invoice_id,
         contract__in=_tenant_contracts(tenant),
     )
-    return render(request, "tenant/invoice_detail.html", {"tenant": tenant, "invoice": invoice})
+    return render(
+        request, "tenant/invoice_detail.html", {"tenant": tenant, "invoice": invoice, "transfer_qr": transfer_qr(invoice)}
+    )
 
 
 @login_required

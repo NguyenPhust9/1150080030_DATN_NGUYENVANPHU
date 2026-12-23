@@ -148,6 +148,12 @@ AUTH_PASSWORD_VALIDATORS = []
 LANGUAGE_CODE = "vi"
 TIME_ZONE = "Asia/Ho_Chi_Minh"
 FORMAT_MODULE_PATH = ["config.formats"]
+
+# Tài khoản nhận chuyển khoản: in mã VietQR trên hóa đơn và popup thanh toán.
+VIETQR_BANK_BIN = env("VIETQR_BANK_BIN", "970422")  # MB Bank
+VIETQR_BANK_NAME = env("VIETQR_BANK_NAME", "MB Bank")
+VIETQR_ACCOUNT_NO = env("VIETQR_ACCOUNT_NO", "0902966704")
+VIETQR_ACCOUNT_NAME = env("VIETQR_ACCOUNT_NAME", "NGUYEN VAN PHU")
 USE_I18N = True
 USE_TZ = True
 
