@@ -59,3 +59,66 @@ def has_perm_code_filter(user, perm_code: str) -> bool:
 
     return has_perm_code(user, perm_code)
 
+
+
+_DIGITS = ("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín")
+
+
+def _read_block(number, full):
+    """Đọc một nhóm 3 chữ số (0-999). ``full``: nhóm không đứng đầu nên phải đọc đủ "không trăm"."""
+    hundreds, tens, units = number // 100, number // 10 % 10, number % 10
+    words = []
+    if full or hundreds:
+        words += [_DIGITS[hundreds], "trăm"]
+    if tens == 0:
+        if units and words:
+            words.append("lẻ")
+    elif tens == 1:
+        words.append("mười")
+    else:
+        words += [_DIGITS[tens], "mươi"]
+    if units:
+        if units == 1 and tens > 1:
+            words.append("mốt")
+        elif units == 5 and tens > 0:
+            words.append("lăm")
+        elif units == 4 and tens > 1:
+            words.append("tư")
+        else:
+            words.append(_DIGITS[units])
+    return words
+
+
+def _read_number(number):
+    if number >= 1_000_000_000:
+        head, rest = divmod(number, 1_000_000_000)
+        words = _read_number(head) + ["tỷ"]
+        return words + (_read_number_tail(rest) if rest else [])
+    return _read_number_tail(number, leading=True)
+
+
+def _read_number_tail(number, leading=False):
+    groups = [(number // 1_000_000) % 1000, (number // 1000) % 1000, number % 1000]
+    names = ("triệu", "nghìn", "")
+    words, started = [], not leading
+    for value, name in zip(groups, names, strict=True):
+        if value == 0:
+            continue
+        words += _read_block(value, full=started)
+        if name:
+            words.append(name)
+        started = True
+    return words
+
+
+@register.filter
+def vnd_words(value):
+    """Số tiền bằng chữ, ví dụ 3.040.000 -> "Ba triệu không trăm bốn mươi nghìn đồng"."""
+    try:
+        number = int(Decimal(str(value)).quantize(Decimal("1")))
+    except (InvalidOperation, TypeError, ValueError):
+        return ""
+    if number <= 0:
+        return "Không đồng"
+    text = " ".join(_read_number(number)) + " đồng"
+    return text[0].upper() + text[1:]

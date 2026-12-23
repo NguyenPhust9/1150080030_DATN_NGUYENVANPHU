@@ -327,7 +327,7 @@
             <td style="text-align:right;">
               {% if item.applied_at %}
                 <span class="badge-history-status applied">
-                  <i data-lucide="check-check"></i> Đã áp dụng ({{ item.applied_at|date:"d/m" }})
+                  <i data-lucide="check-check"></i> Đã áp dụng ({{ item.applied_at|date:"d/m/Y" }})
                 </span>
               {% elif item.current_price == room.monthly_rent %}
                 <form method="post" action="{% url 'price-suggestion-apply' room.id item.id %}" style="display:inline;" data-confirm="Bạn có chắc muốn áp dụng mức giá {{ item.suggested_price|vnd }} đ/tháng?">

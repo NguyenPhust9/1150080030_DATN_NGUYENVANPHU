@@ -1,0 +1,79 @@
+<div class="inv-sheet">
+{% include "includes/sheet_style.html" %}
+
+  <header class="s-top">
+    <div class="s-org">
+      <div class="s-org-name">{{ room.building.name }}</div>
+      {% if room.building.address %}<p>Địa chỉ: {{ room.building.address }}</p>{% endif %}
+      {% if owner_name %}<p>Chủ nhà: {{ owner_name }}{% if owner_phone %} · ĐT: {{ owner_phone }}{% endif %}</p>{% endif %}
+    </div>
+    <div class="s-title">
+      <h1>BIÊN BẢN</h1>
+      <div class="sub">Quyết toán tiền đặt cọc</div>
+      <table>
+        <tr><td>Hợp đồng</td><td>{{ contract.code }}</td></tr>
+        <tr><td>Ngày quyết toán</td><td>{{ contract.deposit_settled_date|date:"d/m/Y" }}</td></tr>
+        {% if contract.move_out_date %}<tr><td>Ngày trả phòng</td><td>{{ contract.move_out_date|date:"d/m/Y" }}</td></tr>{% endif %}
+      </table>
+    </div>
+  </header>
+
+  <section class="s-parties">
+    <div class="s-party">
+      <div class="s-label">Khách thuê</div>
+      <p class="name">{{ contract.representative.full_name }}</p>
+      {% if contract.representative.phone %}<div class="s-kv"><span>Điện thoại</span><b>{{ contract.representative.phone }}</b></div>{% endif %}
+      <div class="s-kv"><span>Thời hạn thuê</span><b>{{ contract.start_date|date:"d/m/Y" }} – {{ contract.effective_end_date|date:"d/m/Y" }}</b></div>
+    </div>
+    <div class="s-party">
+      <div class="s-label">Tiền đặt cọc</div>
+      <p class="name">Phòng {{ room.number }}</p>
+      <div class="s-kv"><span>Đã nhận ngày</span><b>{{ contract.deposit_received_date|date:"d/m/Y"|default:"—" }}</b></div>
+      <div class="s-kv"><span>Số tiền đã nhận</span><b>{{ contract.deposit_received_amount|vnd }} đ</b></div>
+    </div>
+  </section>
+
+  <table class="s-table">
+    <thead><tr><th class="c">STT</th><th>Khoản khấu trừ</th><th>Loại</th><th class="r">Số tiền (đ)</th></tr></thead>
+    <tbody>
+      {% for d in summary.deductions %}
+      <tr><td class="c">{{ forloop.counter }}</td><td>{{ d.description }}</td><td>{{ d.get_kind_display }}</td><td class="r">{{ d.amount|vnd }}</td></tr>
+      {% empty %}
+      <tr><td class="c">—</td><td colspan="3">Không có khoản khấu trừ nào, hoàn lại toàn bộ tiền cọc.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <section class="s-bottom">
+    <div class="s-left">
+      <div class="s-stamp {% if contract.deposit_status == 'partial' %}partial{% else %}{{ contract.deposit_status }}{% endif %}">{{ contract.get_deposit_status_display }}</div>
+      <p class="s-words"><span>Số tiền hoàn trả bằng chữ:</span> {{ contract.deposit_refund_amount|vnd_words }}.</p>
+      {% if contract.deposit_refund_amount %}
+      <div class="s-pays">
+        <div class="s-label">Hình thức hoàn trả</div>
+        <p>{{ contract.get_deposit_refund_method_display }}{% if contract.deposit_refund_reference %} · Mã GD {{ contract.deposit_refund_reference }}{% endif %}</p>
+      </div>
+      {% endif %}
+      {% if contract.deposit_notes %}<div class="s-note">{{ contract.deposit_notes }}</div>{% endif %}
+    </div>
+    <table class="s-totals">
+      <tr><td>Tiền cọc đã nhận</td><td>{{ contract.deposit_received_amount|vnd }} đ</td></tr>
+      {% if summary.debt_total %}<tr><td>Cấn trừ công nợ</td><td>-{{ summary.debt_total|vnd }} đ</td></tr>{% endif %}
+      {% if summary.other_total %}<tr><td>Khấu trừ khác</td><td>-{{ summary.other_total|vnd }} đ</td></tr>{% endif %}
+      {% if summary.penalty_total %}<tr><td>Không hoàn (vi phạm)</td><td>-{{ summary.penalty_total|vnd }} đ</td></tr>{% endif %}
+      <tr class="grand"><td>Tổng khấu trừ</td><td>{{ summary.deduction_total|vnd }} đ</td></tr>
+      <tr class="due done"><td>Hoàn trả khách</td><td>{{ contract.deposit_refund_amount|vnd }} đ</td></tr>
+      {% if summary.shortfall %}<tr class="short"><td>Khách trả thêm</td><td>{{ summary.shortfall|vnd }} đ</td></tr>{% endif %}
+    </table>
+  </section>
+
+  <section class="s-sign">
+    <div><b>Khách thuê</b><small>(Ký, ghi rõ họ tên)</small><p class="who">{{ contract.representative.full_name }}</p></div>
+    <div><b>Chủ nhà</b><small>(Ký, ghi rõ họ tên)</small><p class="who">{{ owner_name }}</p></div>
+  </section>
+
+  <footer class="s-foot">
+    <span>Hai bên thống nhất số liệu quyết toán tiền cọc như trên.</span>
+    <span>In lúc {{ printed_at|date:"H:i d/m/Y" }}</span>
+  </footer>
+</div>

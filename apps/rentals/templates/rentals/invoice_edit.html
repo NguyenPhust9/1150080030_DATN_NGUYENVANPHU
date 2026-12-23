@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Chỉnh sửa hóa đơn {{ invoice.code }}{% endblock %}
+{% block page_title %}Chỉnh sửa hóa đơn{% endblock %}
+{% block page_subtitle %}Cập nhật thông tin hóa đơn {{ invoice.code }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/invoice-create.css' %}?v=turnover-b"><link rel="stylesheet" href="{% static 'css/invoice-actions.css' %}?v=inv-i">{% endblock %}
+{% block content %}
+<section class="panel invoice-create">
+  <header class="invoice-create-head">
+    <div>
+      <h2>Thông tin hóa đơn</h2>
+      <p class="muted">{{ invoice.contract.room.number }} — {{ invoice.contract.room.building.name }} · {{ invoice.contract.representative.full_name }} · Kỳ {{ invoice.period|date:"m/Y" }}</p>
+    </div>
+    <a class="btn" href="{% url 'invoice-detail' invoice.id %}">Quay lại hóa đơn</a>
+  </header>
+
+  {% if form.errors %}
+  <div class="invoice-errors" role="alert">
+    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+    {% for field in form %}{% for error in field.errors %}<p>{{ field.label|default:"Khoản thu" }}: {{ error }}</p>{% endfor %}{% endfor %}
+  </div>
+  {% endif %}
+  {% if invoice.paid_amount %}<p class="invoice-alert">Hóa đơn đã thu {{ invoice.paid_amount|vnd }} đ. Tổng tiền sau khi sửa không được nhỏ hơn số này.</p>{% endif %}
+
+  <form method="post" id="invoice-edit-form" novalidate>
+    {% csrf_token %}
+    {{ form.items_payload }}
+    <div class="invoice-grid two">
+      <div class="invoice-field"><label>Mã hóa đơn</label><input class="form-control" value="{{ invoice.code }}" disabled></div>
+      <div class="invoice-field"><label>Trạng thái</label><input class="form-control" value="{{ invoice.get_status_display }}" disabled></div>
+      <div class="invoice-field"><label for="{{ form.due_date.id_for_label }}">Hạn thanh toán *</label>{{ form.due_date }}</div>
+      <div class="invoice-field"><label for="{{ form.discount.id_for_label }}">Giảm trừ (VNĐ)</label>{{ form.discount }}</div>
+    </div>
+
+    <h3>Các khoản thu</h3>
+    <div class="invoice-table-wrap">
+      <table class="invoice-table">
+        <thead><tr><th>Nội dung</th><th>Số lượng</th><th>Đơn giá (VNĐ)</th><th>Thành tiền</th><th></th></tr></thead>
+        <tbody id="edit-rows"></tbody>
+      </table>
+    </div>
+    <div class="invoice-extra-add" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px;">
+      <select id="edit-service" class="form-control" style="max-width:260px;">
+        <option value="">Khoản thu khác (tự nhập)</option>
+        {% for s in service_catalog %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+      </select>
+      <button type="button" class="btn" id="edit-add">Thêm khoản thu</button>
+    </div>
+
+    <div class="invoice-summary" style="max-width:420px;margin-left:auto;">
+      <div style="display:flex;justify-content:space-between;"><span>Tạm tính</span><strong id="edit-subtotal">0 đ</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>Giảm trừ</span><strong id="edit-discount">0 đ</strong></div>
+      <div style="display:flex;justify-content:space-between;font-size:18px;color:#1d4ed8;"><span>Tổng tiền</span><strong id="edit-total">0 đ</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>Đã thanh toán</span><strong style="color:#059669;">{{ invoice.paid_amount|vnd }} đ</strong></div>
+    </div>
+
+    <div class="invoice-field" style="margin-top:16px;"><label for="{{ form.notes.id_for_label }}">Ghi chú</label>{{ form.notes }}</div>
+
+    <div class="cf-actions" style="display:flex;justify-content:flex-end;gap:10px;padding-top:16px;margin-top:16px;border-top:1px solid #e5e7eb;">
+      <a class="btn" href="{% url 'invoice-detail' invoice.id %}">Hủy</a>
+      <button type="submit" class="btn primary">Lưu thay đổi</button>
+    </div>
+  </form>
+</section>
+{{ items|json_script:"edit-items" }}
+{{ service_catalog|json_script:"edit-catalog" }}
+<script>
+(function () {
+  const form = document.getElementById("invoice-edit-form");
+  const rowsEl = document.getElementById("edit-rows");
+  const catalog = JSON.parse(document.getElementById("edit-catalog").textContent);
+  const byId = Object.fromEntries(catalog.map((s) => [s.id, s]));
+  const discountEl = document.getElementById("id_discount");
+  const paid = {{ invoice.paid_amount|stringformat:"f" }};
+  const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("vi-VN") + " đ";
+
+  function addRow(item) {
+    const tr = document.createElement("tr");
+    tr.dataset.id = item.id || "";
+    tr.dataset.service = item.service_id || "";
+    tr.innerHTML = '<td><input class="form-control" data-f="description" maxlength="255" style="width:100%;min-width:220px;text-align:left;"></td>'
+      + '<td><input class="form-control" type="number" min="0.01" step="any" data-f="quantity"></td>'
+      + '<td><input class="form-control" type="number" min="0" step="1000" data-f="unit_price"></td>'
+      + '<td><strong data-amount></strong></td>'
+      + '<td><button type="button" class="invoice-reset" title="Xóa khoản thu" aria-label="Xóa khoản thu" style="color:#dc2626;">✕</button></td>';
+    tr.querySelector('[data-f="description"]').value = item.description || "";
+    tr.querySelector('[data-f="quantity"]').value = item.quantity ?? 1;
+    tr.querySelector('[data-f="unit_price"]').value = item.unit_price ?? 0;
+    tr.querySelector("button").addEventListener("click", () => { tr.remove(); totals(); });
+    rowsEl.appendChild(tr);
+    totals();
+  }
+  function rows() {
+    return Array.from(rowsEl.children).map((tr) => ({
+      id: tr.dataset.id, service_id: tr.dataset.service,
+      description: tr.querySelector('[data-f="description"]').value.trim(),
+      quantity: tr.querySelector('[data-f="quantity"]').value,
+      unit_price: tr.querySelector('[data-f="unit_price"]').value,
+    }));
+  }
+  function totals() {
+    let subtotal = 0;
+    Array.from(rowsEl.children).forEach((tr) => {
+      const amount = (Number(tr.querySelector('[data-f="quantity"]').value) || 0) * (Number(tr.querySelector('[data-f="unit_price"]').value) || 0);
+      tr.querySelector("[data-amount]").textContent = fmt(amount);
+      subtotal += amount;
+    });
+    const discount = Number(discountEl.value) || 0;
+    const total = Math.max(subtotal - discount, 0);
+    document.getElementById("edit-subtotal").textContent = fmt(subtotal);
+    document.getElementById("edit-discount").textContent = "-" + fmt(discount);
+    const totalEl = document.getElementById("edit-total");
+    totalEl.textContent = fmt(total);
+    totalEl.style.color = total < paid ? "#dc2626" : "";
+  }
+  rowsEl.addEventListener("input", totals);
+  discountEl.addEventListener("input", totals);
+  document.getElementById("edit-add").addEventListener("click", () => {
+    const srv = byId[document.getElementById("edit-service").value];
+    addRow(srv ? { service_id: srv.id, description: srv.name, quantity: 1, unit_price: srv.price } : { description: "", quantity: 1, unit_price: 0 });
+    const last = rowsEl.lastElementChild.querySelector('[data-f="description"]');
+    if (!srv) last.focus();
+  });
+  JSON.parse(document.getElementById("edit-items").textContent).forEach(addRow);
+  form.addEventListener("submit", () => { document.getElementById("id_items_payload").value = JSON.stringify(rows()); });
+})();
+</script>
+{% endblock %}

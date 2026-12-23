@@ -3,7 +3,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block page_title %}{{ title }}{% endblock %}
 {% block page_subtitle %}{% if editing %}Chỉnh sửa hợp đồng đang ở trạng thái bản nháp{% else %}Nhập thông tin hợp đồng thuê phòng{% endif %}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/contract-form.css' %}?v=form-b">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/contract-form.css' %}?v=form-c">{% endblock %}
 {% block content %}
 <section class="panel contract-create">
   <header class="contract-create-head">
@@ -59,7 +59,7 @@
       <input type="search" id="tenant-search" class="form-control" placeholder="Tìm theo tên hoặc số điện thoại..." autocomplete="off">
       <div class="cf-tenant-list" id="tenant-list">
         {% for cb in form.members %}
-        <label class="cf-tenant">{{ cb.tag }}<span>{{ cb.choice_label }}</span></label>
+        <label class="cf-tenant" data-phone="{{ cb.data.value.instance.phone|default:'' }}">{{ cb.tag }}<span>{{ cb.choice_label }}</span></label>
         {% empty %}
         <p class="cf-muted">Chưa có khách thuê. <a href="{% url 'tenant-create' %}">Thêm khách thuê</a></p>
         {% endfor %}
@@ -167,5 +167,5 @@
 </section>
 {{ service_catalog|json_script:"service-catalog" }}
 {{ posted_services|json_script:"posted-services" }}
-<script src="{% static 'js/contract-form.js' %}?v=form-b"></script>
+<script src="{% static 'js/contract-form.js' %}?v=form-c"></script>
 {% endblock %}

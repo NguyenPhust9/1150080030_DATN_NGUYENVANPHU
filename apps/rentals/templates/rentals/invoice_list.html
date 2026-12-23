@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block page_title %}Hóa đơn{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/financial-lists.css' %}?v=2">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/financial-lists.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/invoice-actions.css' %}?v=inv-i">{% endblock %}
 {% block content %}
 <div class="financial-heading">
   <p>Theo dõi hóa đơn, công nợ và số tiền đã thu.</p>
@@ -69,13 +69,25 @@
           <td>{{ x.paid_amount|vnd }} đ</td>
           <td><strong>{{ x.balance|vnd }} đ</strong></td>
           <td>{{ x.due_date|date:"d/m/Y" }}</td>
-          <td><span class="badge badge-status-{{ x.status }}">{{ x.get_status_display }}</span></td>
+          <td><span class="badge badge-status-{{ x.status }}">{{ x.get_status_display }}</span>{% if x.status_view.overdue and x.status != 'overdue' %} <span class="badge badge-status-overdue">Quá hạn</span>{% endif %}</td>
           <td>
-            <div style="display:flex;gap:6px;">
-              <a class="btn compact" href="{% url 'invoice-detail' x.id %}">Chi tiết</a>
-              {% if x.status != 'draft' and x.status != 'cancelled' and x.status != 'paid' %}
-              <a class="btn primary compact" href="{% url 'payment-create' %}?invoice={{ x.id }}">Thu tiền</a>
-              {% endif %}
+            <div class="inv-row-actions" data-invoice="{{ x.action_data }}">
+              <button type="button" class="btn compact" data-invoice-action="view">Xem</button>
+              {% if x.can_pay %}<button type="button" class="btn primary compact" data-invoice-action="pay">Thanh toán</button>{% endif %}
+              <details class="inv-menu">
+                <summary aria-label="Thêm thao tác cho hóa đơn {{ x.code }}">⋯</summary>
+                <div class="inv-menu-list">
+                  <button type="button" data-invoice-action="view"><i data-lucide="file-text"></i>Xem chi tiết</button>
+                  {% if x.can_edit %}<a href="{% url 'invoice-update' x.id %}"><i data-lucide="pencil"></i>Chỉnh sửa</a>{% endif %}
+                  {% if x.can_pay %}<button type="button" class="is-pay" data-invoice-action="pay"><i data-lucide="credit-card"></i>Thanh toán</button>{% endif %}
+                  <hr>
+                  <button type="button" data-invoice-action="copy-image"><i data-lucide="image"></i>Sao chép ảnh hóa đơn</button>
+                  <button type="button" data-invoice-action="pdf"><i data-lucide="file-down"></i>Xuất PDF</button>
+                  <a href="{% url 'invoice-download-html' x.id %}" download data-invoice-action="html"><i data-lucide="download"></i>Tải HTML</a>
+                  <hr>
+                  <a href="{% url 'invoice-detail' x.id %}"><i data-lucide="external-link"></i>Mở trang chi tiết</a>
+                </div>
+              </details>
             </div>
           </td>
         </tr>
@@ -93,4 +105,5 @@
   {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&status={{ status }}&year={{ selected_year }}&month={{ selected_month }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
 </nav>
 {% endif %}
+{% include "includes/invoice_dialogs.html" %}
 {% endblock %}

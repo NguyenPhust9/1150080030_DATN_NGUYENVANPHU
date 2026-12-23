@@ -1,0 +1,76 @@
+<style>
+.inv-sheet { --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --soft: #f8fafc; --brand: #1e3a8a; --accent: #2563eb;
+  position: relative; font-family: Arial, "Segoe UI", Helvetica, sans-serif; color: var(--ink); background: #ffffff; font-size: 13.5px; line-height: 1.5; }
+.inv-sheet * { box-sizing: border-box; }
+.inv-sheet p { margin: 0; }
+.inv-sheet table { border-collapse: collapse; font-size: inherit; }
+.inv-sheet th, .inv-sheet td { border: 0; padding: 0; background: transparent; color: inherit; font-size: inherit; font-weight: inherit; text-transform: none; letter-spacing: normal; white-space: normal; text-align: left; vertical-align: top; height: auto; box-shadow: none; }
+.inv-sheet .s-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 16px; border-bottom: 3px solid var(--brand); }
+.inv-sheet .s-org-name { font-size: 17px; font-weight: 700; color: var(--brand); text-transform: uppercase; letter-spacing: .3px; }
+.inv-sheet .s-org p { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.inv-sheet .s-title { text-align: right; flex: none; }
+.inv-sheet .s-title h1 { margin: 0; font-size: 26px; line-height: 1.1; letter-spacing: 2px; color: var(--ink); }
+.inv-sheet .s-title .sub { font-size: 12px; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; margin-top: 4px; }
+.inv-sheet .s-title table { margin: 10px 0 0 auto; border-collapse: collapse; font-size: 12.5px; }
+.inv-sheet .s-title td { padding: 1px 0 1px 12px; text-align: right; }
+.inv-sheet .s-title td:first-child { color: var(--muted); }
+.inv-sheet .s-title td:last-child { font-weight: 700; }
+
+.inv-sheet .s-parties { display: flex; gap: 16px; margin-top: 18px; }
+.inv-sheet .s-party { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.inv-sheet .s-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.inv-sheet .s-party .name { font-size: 15px; font-weight: 700; }
+.inv-sheet .s-kv { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.inv-sheet .s-kv span { color: var(--muted); }
+.inv-sheet .s-kv b { font-weight: 600; text-align: right; }
+
+.inv-sheet .s-table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+.inv-sheet .s-table thead tr { background: var(--brand); }
+.inv-sheet .s-table.meter thead tr { background: #e2e8f0; }
+.inv-sheet .s-table th { background: var(--brand); color: #ffffff; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; padding: 9px 10px; text-align: left; }
+.inv-sheet .s-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.inv-sheet .s-table tbody tr:nth-child(even) td { background: var(--soft); }
+.inv-sheet .s-table .c { text-align: center; width: 44px; }
+.inv-sheet .s-table .r { text-align: right; white-space: nowrap; }
+.inv-sheet .s-table.meter { margin-top: 14px; }
+.inv-sheet .s-table.meter th { background: #e2e8f0; color: var(--ink); }
+.inv-sheet .s-caption { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin: 18px 0 -10px; }
+
+.inv-sheet .s-bottom { display: flex; justify-content: space-between; gap: 24px; margin-top: 16px; }
+.inv-sheet .s-left { flex: 1; min-width: 0; }
+.inv-sheet .s-totals { width: 300px; flex: none; border-collapse: collapse; }
+.inv-sheet .s-totals td { padding: 5px 0; }
+.inv-sheet .s-totals td:last-child { text-align: right; font-weight: 600; white-space: nowrap; }
+.inv-sheet .s-totals .grand td { border-top: 2px solid var(--ink); padding-top: 8px; font-size: 16px; font-weight: 700; }
+.inv-sheet .s-totals .due td { background: #eff6ff; color: var(--brand); font-size: 15px; font-weight: 700; padding: 8px 10px; }
+.inv-sheet .s-totals .due.done td { background: #ecfdf5; color: #047857; }
+.inv-sheet .s-words { margin-top: 12px; font-style: italic; }
+.inv-sheet .s-words span { color: var(--muted); font-style: normal; }
+.inv-sheet .s-note { margin-top: 12px; padding: 10px 12px; background: var(--soft); border-left: 3px solid var(--accent); white-space: pre-line; font-size: 12.5px; }
+.inv-sheet .s-pays { margin-top: 12px; font-size: 12.5px; }
+.inv-sheet .s-pays p { color: var(--muted); }
+
+.inv-sheet .s-stamp { display: inline-block; margin: 2px 0 6px 6px; padding: 5px 14px; border: 3px solid; border-radius: 8px; font-size: 15px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; transform: rotate(-10deg); opacity: .85; }
+.inv-sheet .s-stamp.paid { color: #059669; border-color: #059669; }
+.inv-sheet .s-stamp.partial { color: #b45309; border-color: #b45309; }
+.inv-sheet .s-stamp.overdue, .inv-sheet .s-stamp.issued { color: #dc2626; border-color: #dc2626; }
+.inv-sheet .s-stamp.draft, .inv-sheet .s-stamp.cancelled { color: #64748b; border-color: #64748b; }
+.inv-sheet .s-stamp.refunded { color: #059669; border-color: #059669; }
+.inv-sheet .s-stamp.deducted { color: #1d4ed8; border-color: #1d4ed8; }
+.inv-sheet .s-stamp.forfeited { color: #dc2626; border-color: #dc2626; }
+.inv-sheet .s-table .neg { color: #b91c1c; }
+.inv-sheet .s-totals .short td { background: #fef2f2; color: #b91c1c; font-size: 14px; font-weight: 700; padding: 8px 10px; }
+
+.inv-sheet .s-sign { display: flex; justify-content: space-around; gap: 24px; margin-top: 28px; text-align: center; }
+.inv-sheet .s-sign div { flex: 1; }
+.inv-sheet .s-sign b { display: block; }
+.inv-sheet .s-sign small { color: var(--muted); font-style: italic; }
+.inv-sheet .s-sign .who { margin-top: 56px; font-weight: 600; }
+.inv-sheet .s-foot { margin-top: 22px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; color: var(--muted); font-size: 11.5px; }
+@media (max-width: 640px) {
+  .inv-sheet .s-top, .inv-sheet .s-parties, .inv-sheet .s-bottom { flex-direction: column; }
+  .inv-sheet .s-title { text-align: left; }
+  .inv-sheet .s-title table { margin-left: 0; }
+  .inv-sheet .s-totals { width: 100%; }
+}
+</style>

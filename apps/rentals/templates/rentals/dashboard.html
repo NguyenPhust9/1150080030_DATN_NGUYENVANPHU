@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Tổng quan{% endblock %}
+{% block extra_head %}{% load static %}<link rel="stylesheet" href="{% static 'css/deposits.css' %}?v=dep-a">{% endblock %}
 {% block page_title %}Tổng quan{% endblock %}
 {% block content %}
 <div class="admin-dashboard">
@@ -10,6 +11,14 @@
   <article class="stat"><span>Hợp đồng hiệu lực</span><strong>{{ active_contract_count }}</strong></article>
   <article class="stat stat-money"><span>Tổng công nợ</span><strong>{{ unpaid_total|vnd }} đ</strong></article>
   <article class="stat"><span>Sự cố cần xử lý</span><strong>{{ open_incident_count }}</strong></article>
+</section>
+<section class="dep-strip" aria-label="Tiền cọc">
+  <span class="dep-strip-title"><i data-lucide="piggy-bank"></i>Tiền cọc</span>
+  <div class="dep-strip-item"><span>Đang giữ</span><strong>{{ deposit_totals.held_amount|vnd }} đ</strong></div>
+  <div class="dep-strip-item"><span>Số hợp đồng đang giữ cọc</span><strong>{{ deposit_totals.held_count }}</strong></div>
+  <div class="dep-strip-item{% if deposit_totals.awaiting_count %} warn{% endif %}"><span>Chờ quyết toán</span><strong>{{ deposit_totals.awaiting_count }}</strong></div>
+  <div class="dep-strip-item{% if deposit_totals.pending_count %} warn{% endif %}"><span>Chưa thu cọc</span><strong>{{ deposit_totals.pending_count }}</strong></div>
+  <a class="dep-strip-link" href="{% url 'deposits' %}">Quản lý tiền cọc →</a>
 </section>
 <section class="monthly-chart-panel panel" aria-labelledby="monthly-chart-title">
   <div class="panel-heading">

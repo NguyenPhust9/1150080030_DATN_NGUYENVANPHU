@@ -100,3 +100,24 @@ class ContractCreateFormTests(TestCase):
         self.client.post(reverse("contract-create"), self.post_data())
         contract = Contract.objects.get(room=self.room)
         self.assertFalse(contract.contract_services.filter(service=self.elec).exists())
+
+
+class VietnameseDateFormatTests(TestCase):
+    def test_date_fields_render_and_parse_dd_mm_yyyy(self):
+        from apps.rentals.forms import ContractRenewForm, InvoiceCreateForm
+
+        form = ContractRenewForm(initial={"new_end_date": date(2027, 3, 5)})
+        self.assertIn('value="05/03/2027"', str(form["new_end_date"]))
+        self.assertIn('data-vn-date="date"', str(form["new_end_date"]))
+        bound = ContractRenewForm(data={"new_end_date": "05/03/2027"})
+        self.assertTrue(bound.is_valid(), bound.errors)
+        self.assertEqual(bound.cleaned_data["new_end_date"], date(2027, 3, 5))
+        iso = ContractRenewForm(data={"new_end_date": "2027-03-05"})
+        self.assertTrue(iso.is_valid())
+        self.assertIn('data-vn-date="month"', str(InvoiceCreateForm()["period"]))
+
+    def test_template_date_filter_default_is_dd_mm_yyyy(self):
+        from django.template import Context, Template
+
+        out = Template("{{ d }}|{{ d|date }}").render(Context({"d": date(2027, 3, 5)}))
+        self.assertEqual(out, "05/03/2027|05/03/2027")

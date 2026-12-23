@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/contract-detail.css' %}?v=turnover-d">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/contract-detail.css' %}?v=turnover-d"><link rel="stylesheet" href="{% static 'css/deposits.css' %}?v=dep-a">{% endblock %}
 {% block page_title %}Hợp đồng {{ contract.code }}{% endblock %}
 {% block page_subtitle %}Thông tin chi tiết hợp đồng {{ contract.code }}{% endblock %}
 {% block content %}
@@ -85,7 +85,7 @@
     <h2><i data-lucide="wallet-cards"></i>Giá cả và thanh toán</h2>
     <div class="contract-price-grid">
       <div class="contract-price-card contract-price-rent"><span>Giá thuê</span><strong>{{ contract.monthly_rent|vnd }} đ</strong><small>/ tháng</small></div>
-      <div class="contract-price-card contract-price-deposit"><span>Tiền đặt cọc</span><strong>{{ contract.deposit_amount|vnd }} đ</strong></div>
+      <a class="contract-price-card contract-price-deposit" href="#tien-coc" style="text-decoration:none;color:inherit;"><span>Tiền đặt cọc</span><strong>{{ contract.deposit_amount|vnd }} đ</strong><small>{% if contract.deposit_awaiting_settlement %}Chờ quyết toán{% else %}{{ contract.get_deposit_status_display }}{% endif %}</small></a>
       <div class="contract-price-card contract-price-due"><span>Lịch thanh toán</span><strong>Ngày {{ contract.due_day }}</strong><small>Lập hóa đơn ngày {{ contract.billing_day }} hằng tháng</small></div>
     </div>
   </section>
@@ -125,6 +125,95 @@
     </div>
   </section>
 </div>
+
+<section class="panel dep-panel" id="tien-coc" style="margin-bottom:20px;">
+  <div class="panel-heading">
+    <h2><i data-lucide="piggy-bank"></i> Tiền cọc</h2>
+    {% if contract.deposit_awaiting_settlement %}<span class="dep-badge awaiting">Chờ quyết toán</span>{% else %}<span class="dep-badge {{ contract.deposit_status }}">{{ contract.get_deposit_status_display }}</span>{% endif %}
+  </div>
+
+  {% if contract.deposit_status == 'pending' %}
+    <div class="dep-card-grid">
+      <div><span>Tiền cọc theo hợp đồng</span><strong>{{ contract.deposit_amount|vnd }} đ</strong></div>
+    </div>
+    {% if contract.status == 'cancelled' %}
+    <p class="muted" style="margin:0;">Hợp đồng đã hủy và chưa thu cọc.</p>
+    {% else %}
+    <div class="dep-callout"><i data-lucide="circle-alert"></i><span>Chưa ghi nhận thu tiền cọc. Khi khách đóng cọc, bấm <b>Ghi nhận đã thu cọc</b> để hệ thống theo dõi và quyết toán khi trả phòng.</span></div>
+    <div class="dep-actions"><button type="button" class="btn primary" data-open-dialog="deposit-receive-dialog"><i data-lucide="hand-coins"></i>Ghi nhận đã thu cọc</button></div>
+    {% endif %}
+
+  {% elif contract.deposit_status == 'held' %}
+    <div class="dep-card-grid">
+      <div><span>Tiền cọc theo hợp đồng</span><strong>{{ contract.deposit_amount|vnd }} đ</strong></div>
+      <div><span>Đã thu</span><strong>{{ contract.deposit_received_amount|vnd }} đ</strong></div>
+      <div><span>Ngày thu · Phương thức</span><strong>{{ contract.deposit_received_date|date:"d/m/Y" }} · {{ contract.get_deposit_received_method_display|default:"—" }}</strong></div>
+      {% if contract.deposit_shortfall %}<div class="is-cut"><span>Thu thiếu so với hợp đồng</span><strong>{{ contract.deposit_shortfall|vnd }} đ</strong></div>{% endif %}
+      {% if deposit_preview %}<div class="is-refund"><span>Dự kiến hoàn khi trả phòng</span><strong>{{ deposit_preview.expected_refund|vnd }} đ</strong></div>{% endif %}
+    </div>
+    {% if contract.deposit_awaiting_settlement %}
+    <div class="dep-callout"><i data-lucide="circle-alert"></i><span>Hợp đồng đã kết thúc nhưng tiền cọc chưa được quyết toán. Cấn trừ công nợ, khấu trừ hư hỏng (nếu có) rồi hoàn phần còn lại cho khách.</span></div>
+    {% elif deposit_preview %}
+    <div class="dep-callout info"><i data-lucide="info"></i><span>Dự kiến hoàn = tiền cọc − công nợ hiện tại ({{ deposit_preview.debt|vnd }} đ). Chưa tính khấu trừ hư hỏng, vệ sinh khi trả phòng.</span></div>
+    {% endif %}
+    {% if contract.deposit_notes %}<p class="muted" style="margin:0 0 12px;white-space:pre-line;">{{ contract.deposit_notes }}</p>{% endif %}
+    <div class="dep-actions">
+      {% if contract.deposit_awaiting_settlement %}<a class="btn primary" href="{% url 'deposit-settle' contract.id %}"><i data-lucide="calculator"></i>Quyết toán tiền cọc</a>{% endif %}
+      <form method="post" action="{% url 'deposit-receive-undo' contract.id %}" data-confirm="Hủy ghi nhận đã thu {{ contract.deposit_received_amount|vnd }} đ tiền cọc của hợp đồng {{ contract.code }}?" data-confirm-danger data-confirm-ok="Hủy ghi nhận">
+        {% csrf_token %}
+        <button class="btn compact" type="submit" style="color:var(--red);">Hủy ghi nhận thu cọc</button>
+      </form>
+    </div>
+
+  {% else %}
+    <div class="dep-card-grid">
+      <div><span>Tiền cọc đã thu</span><strong>{{ contract.deposit_received_amount|vnd }} đ</strong></div>
+      <div class="is-cut"><span>Tổng khấu trừ</span><strong>{{ deposit_summary.deduction_total|vnd }} đ</strong></div>
+      <div class="is-refund"><span>Đã hoàn cho khách</span><strong>{{ contract.deposit_refund_amount|vnd }} đ</strong></div>
+      <div><span>Ngày quyết toán</span><strong>{{ contract.deposit_settled_date|date:"d/m/Y" }}</strong></div>
+      {% if deposit_summary.shortfall %}<div class="is-cut"><span>Khách cần trả thêm</span><strong>{{ deposit_summary.shortfall|vnd }} đ</strong></div>{% endif %}
+    </div>
+    {% if deposit_summary.deductions %}
+    <ul class="dep-deductions">
+      {% for d in deposit_summary.deductions %}<li><span>{{ d.description }}</span><b>-{{ d.amount|vnd }} đ</b></li>{% endfor %}
+    </ul>
+    {% endif %}
+    <div class="dep-actions">
+      <a class="btn primary" href="{% url 'deposit-document' contract.id %}"><i data-lucide="file-check-2"></i>Biên bản quyết toán cọc</a>
+      <form method="post" action="{% url 'deposit-settle-cancel' contract.id %}" data-confirm="Hủy quyết toán tiền cọc hợp đồng {{ contract.code }}? Các giao dịch cấn trừ hóa đơn sẽ bị hủy." data-confirm-danger data-confirm-ok="Hủy quyết toán">
+        {% csrf_token %}
+        <button class="btn compact" type="submit" style="color:var(--red);">Hủy quyết toán</button>
+      </form>
+    </div>
+  {% endif %}
+</section>
+
+{% if contract.deposit_status == 'pending' and contract.status != 'cancelled' %}
+<dialog class="dep-dialog" id="deposit-receive-dialog" aria-labelledby="deposit-receive-title">
+  <form method="post" action="{% url 'deposit-receive' contract.id %}" novalidate>
+    {% csrf_token %}
+    <h2 id="deposit-receive-title">Ghi nhận đã thu tiền cọc</h2>
+    <p class="muted" style="margin:0;">Hợp đồng {{ contract.code }} · Phòng {{ contract.room.number }} · {{ contract.representative.full_name }}</p>
+    <div class="dep-fields">
+      <label>Số tiền đã thu (VNĐ) *{{ deposit_receive_form.amount }}</label>
+      <label>Ngày thu cọc *{{ deposit_receive_form.received_date }}</label>
+      <label>Phương thức{{ deposit_receive_form.method }}</label>
+      <label>Mã giao dịch{{ deposit_receive_form.reference }}</label>
+      <label class="wide">Ghi chú{{ deposit_receive_form.notes }}</label>
+    </div>
+    <div class="dep-dialog-actions">
+      <button type="button" class="btn" data-close-dialog>Đóng</button>
+      <button type="submit" class="btn primary">Lưu ghi nhận</button>
+    </div>
+  </form>
+</dialog>
+<script>
+  document.querySelectorAll("[data-open-dialog]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.openDialog).showModal()));
+  document.querySelectorAll("dialog.dep-dialog").forEach((d) => {
+    d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close-dialog]")) d.close(); });
+  });
+</script>
+{% endif %}
 
 <section class="two-columns contract-management" style="margin-bottom:20px;">
   <article class="panel">
@@ -202,7 +291,9 @@
         const days = Number(form.dataset.cleaningDays || 0);
         const update = () => {
           if (!input.value) { hint.textContent = ""; return; }
-          const d = new Date(input.value + "T00:00:00");
+          const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input.value.trim());
+          if (!m) { hint.textContent = ""; return; }
+          const d = new Date(+m[3], +m[2] - 1, +m[1]);
           d.setDate(d.getDate() + days + 1);
           hint.textContent = `Nhận khách mới từ ${d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}`;
         };

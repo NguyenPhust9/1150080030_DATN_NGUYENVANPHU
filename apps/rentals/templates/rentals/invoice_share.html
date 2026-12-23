@@ -1,0 +1,34 @@
+{% load static %}<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Hóa đơn {{ invoice.code }}</title>
+<link rel="stylesheet" href="{% static 'css/toast.css' %}">
+<style>
+body { margin: 0; padding: 24px 16px; background: #f3f4f6; font-family: Arial, "Segoe UI", sans-serif; }
+.share-page { max-width: 760px; margin: 0 auto; }
+.share-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
+.share-bar a, .share-bar button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; color: #111827; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.share-bar .primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.share-card { background: #fff; border-radius: 12px; padding: 28px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+@media print { body { background: #fff; padding: 0; } .share-bar { display: none; } .share-card { box-shadow: none; padding: 0; } }
+@media (max-width: 600px) { .share-card { padding: 16px; } .inv-sheet .inv-grid { grid-template-columns: 1fr !important; } }
+</style>
+</head>
+<body>
+<main class="share-page">
+  <div class="share-bar" data-invoice='{"code": "{{ invoice.code|escapejs }}"}'>
+    <button type="button" onclick="window.print()">In hóa đơn</button>
+    <a href="{% url 'invoice-share-html' token %}" download data-invoice-action="html">Tải HTML</a>
+    <button type="button" data-invoice-action="copy-image" data-pdf-source="page">Sao chép ảnh</button>
+    <button type="button" class="primary" data-invoice-action="pdf" data-pdf-source="page">Xuất PDF</button>
+  </div>
+  <div class="share-card">
+    {% include "includes/invoice_sheet.html" %}
+  </div>
+</main>
+<script src="{% static 'js/invoice-actions.js' %}?v=inv-i" data-h2c="{% static 'vendor/html2canvas.min.js' %}" data-jspdf="{% static 'vendor/jspdf.umd.min.js' %}"></script>
+</body>
+</html>

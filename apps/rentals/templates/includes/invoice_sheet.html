@@ -1,0 +1,88 @@
+<div class="inv-sheet">
+{% include "includes/sheet_style.html" %}
+
+  <header class="s-top">
+    <div class="s-org">
+      <div class="s-org-name">{{ room.building.name }}</div>
+      {% if room.building.address %}<p>Địa chỉ: {{ room.building.address }}</p>{% endif %}
+      {% if owner_name %}<p>Chủ nhà: {{ owner_name }}{% if owner_phone %} · ĐT: {{ owner_phone }}{% endif %}</p>{% endif %}
+    </div>
+    <div class="s-title">
+      <h1>HÓA ĐƠN</h1>
+      <div class="sub">Tiền thuê phòng tháng {{ invoice.period|date:"m/Y" }}</div>
+      <table>
+        <tr><td>Số hóa đơn</td><td>{{ invoice.code }}</td></tr>
+        <tr><td>Ngày lập</td><td>{{ invoice.issued_date|date:"d/m/Y" }}</td></tr>
+        <tr><td>Hạn thanh toán</td><td>{{ invoice.due_date|date:"d/m/Y" }}</td></tr>
+      </table>
+    </div>
+  </header>
+
+  <section class="s-parties">
+    <div class="s-party">
+      <div class="s-label">Khách thuê</div>
+      <p class="name">{{ contract.representative.full_name }}</p>
+      {% if contract.representative.phone %}<div class="s-kv"><span>Điện thoại</span><b>{{ contract.representative.phone }}</b></div>{% endif %}
+      <div class="s-kv"><span>Hợp đồng</span><b>{{ contract.code }}</b></div>
+    </div>
+    <div class="s-party">
+      <div class="s-label">Phòng thuê</div>
+      <p class="name">Phòng {{ room.number }}</p>
+      <div class="s-kv"><span>Tòa nhà</span><b>{{ room.building.name }}</b></div>
+      <div class="s-kv"><span>Kỳ thanh toán</span><b>Tháng {{ invoice.period|date:"m/Y" }}</b></div>
+    </div>
+  </section>
+
+  {% if electricity or water %}
+  <p class="s-caption">Chỉ số điện nước</p>
+  <table class="s-table meter">
+    <thead><tr><th>Loại</th><th class="r">Chỉ số cũ</th><th class="r">Chỉ số mới</th><th class="r">Tiêu thụ</th></tr></thead>
+    <tbody>
+      {% if electricity %}<tr><td>Điện</td><td class="r">{{ electricity.start|floatformat:"-2" }}</td><td class="r">{{ electricity.end|floatformat:"-2" }}</td><td class="r">{{ electricity.usage|floatformat:"-2" }} kWh</td></tr>{% endif %}
+      {% if water %}<tr><td>Nước</td><td class="r">{{ water.start|floatformat:"-2" }}</td><td class="r">{{ water.end|floatformat:"-2" }}</td><td class="r">{{ water.usage|floatformat:"-2" }} m³</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <table class="s-table">
+    <thead><tr><th class="c">STT</th><th>Nội dung</th><th class="r">Số lượng</th><th class="r">Đơn giá (đ)</th><th class="r">Thành tiền (đ)</th></tr></thead>
+    <tbody>
+      {% for item in items %}
+      <tr><td class="c">{{ forloop.counter }}</td><td>{{ item.description }}</td><td class="r">{{ item.quantity|floatformat:"-2" }}</td><td class="r">{{ item.unit_price|vnd }}</td><td class="r">{{ item.amount|vnd }}</td></tr>
+      {% empty %}
+      <tr><td colspan="5">Chưa có khoản thu.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <section class="s-bottom">
+    <div class="s-left">
+      <div class="s-stamp {{ status.code }}">{% if status.code == 'overdue' %}Quá hạn{% else %}{{ status.label }}{% endif %}</div>
+      <p class="s-words"><span>Số tiền bằng chữ:</span> {{ invoice.total_amount|vnd_words }}.</p>
+      {% if payments %}
+      <div class="s-pays">
+        <div class="s-label">Lịch sử thanh toán</div>
+        {% for p in payments %}<p>{{ p.paid_at|date:"d/m/Y" }} · {{ p.get_method_display }} · <b style="color:#0f172a;">{{ p.amount|vnd }} đ</b>{% if p.reference %} · Mã GD {{ p.reference }}{% endif %}</p>{% endfor %}
+      </div>
+      {% endif %}
+      {% if invoice.notes %}<div class="s-note">{{ invoice.notes }}</div>{% endif %}
+    </div>
+    <table class="s-totals">
+      <tr><td>Cộng tiền</td><td>{{ invoice.subtotal|vnd }} đ</td></tr>
+      {% if invoice.discount %}<tr><td>Giảm trừ</td><td>-{{ invoice.discount|vnd }} đ</td></tr>{% endif %}
+      <tr class="grand"><td>Tổng thanh toán</td><td>{{ invoice.total_amount|vnd }} đ</td></tr>
+      <tr><td>Đã thanh toán</td><td style="color:#059669;">{{ invoice.paid_amount|vnd }} đ</td></tr>
+      <tr class="due{% if invoice.balance <= 0 %} done{% endif %}"><td>Còn phải trả</td><td>{{ invoice.balance|vnd }} đ</td></tr>
+    </table>
+  </section>
+
+  <section class="s-sign">
+    <div><b>Khách thuê</b><small>(Ký, ghi rõ họ tên)</small><p class="who">{{ contract.representative.full_name }}</p></div>
+    <div><b>Người lập hóa đơn</b><small>(Ký, ghi rõ họ tên)</small><p class="who">{{ owner_name }}</p></div>
+  </section>
+
+  <footer class="s-foot">
+    <span>Cảm ơn quý khách đã thanh toán đúng hạn.</span>
+    <span>In lúc {{ printed_at|date:"H:i d/m/Y" }}</span>
+  </footer>
+</div>

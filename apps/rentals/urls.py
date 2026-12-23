@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import building_map, indoor_map, price_views, room_walkthrough, tenant_views, views
+from . import building_map, deposit_views, indoor_map, invoice_views, price_views, room_walkthrough, tenant_views, views
 
 urlpatterns = [
     path("", views.public_home, name="public-home"),
@@ -41,6 +41,11 @@ urlpatterns = [
     path("hop-dong/<uuid:contract_id>/huy/", views.contract_cancel, name="contract-cancel"),
     path("hop-dong/<uuid:contract_id>/tai-ve/", views.contract_download, name="contract-download"),
     path("hop-dong/<uuid:contract_id>/in/", views.contract_print, name="contract-print"),
+    path("hop-dong/<uuid:contract_id>/tien-coc/thu/", deposit_views.deposit_receive, name="deposit-receive"),
+    path("hop-dong/<uuid:contract_id>/tien-coc/huy-thu/", deposit_views.deposit_receive_undo, name="deposit-receive-undo"),
+    path("hop-dong/<uuid:contract_id>/tien-coc/quyet-toan/", deposit_views.deposit_settle, name="deposit-settle"),
+    path("hop-dong/<uuid:contract_id>/tien-coc/huy-quyet-toan/", deposit_views.deposit_settle_cancel, name="deposit-settle-cancel"),
+    path("hop-dong/<uuid:contract_id>/tien-coc/bien-ban/", deposit_views.deposit_document, name="deposit-document"),
     path("hop-dong/<uuid:contract_id>/thanh-vien/them/", views.contract_member_add, name="contract-member-add"),
     path("hop-dong/<uuid:contract_id>/thanh-vien/<uuid:member_id>/xoa/", views.contract_member_remove, name="contract-member-remove"),
     path("hop-dong/<uuid:contract_id>/dich-vu/them/", views.contract_service_add, name="contract-service-add"),
@@ -57,11 +62,17 @@ urlpatterns = [
     path("hoa-don/du-lieu-hop-dong/", views.invoice_contract_data, name="invoice-contract-data"),
     path("hoa-don/tao-hang-loat/", views.invoice_bulk_create, name="invoice-bulk-create"),
     path("hoa-don/<uuid:invoice_id>/", views.invoice_detail, name="invoice-detail"),
-    path("hoa-don/<uuid:invoice_id>/sua/", views.invoice_update, name="invoice-update"),
+    path("hoa-don/<uuid:invoice_id>/sua/", invoice_views.invoice_edit, name="invoice-update"),
+    path("hoa-don/<uuid:invoice_id>/phieu/", invoice_views.invoice_sheet, name="invoice-sheet"),
+    path("hoa-don/<uuid:invoice_id>/tai-html/", invoice_views.invoice_download_html, name="invoice-download-html"),
+    path("hoa-don/<uuid:invoice_id>/thanh-toan/", invoice_views.invoice_pay, name="invoice-pay"),
+    path("xem-hoa-don/<str:token>/", invoice_views.invoice_share, name="invoice-share"),
+    path("xem-hoa-don/<str:token>/tai-html/", invoice_views.invoice_share_html, name="invoice-share-html"),
     path("hoa-don/<uuid:invoice_id>/muc/them/", views.invoice_item_add, name="invoice-item-add"),
     path("hoa-don/<uuid:invoice_id>/muc/<uuid:item_id>/xoa/", views.invoice_item_remove, name="invoice-item-remove"),
     path("hoa-don/<uuid:invoice_id>/phat-hanh/", views.invoice_issue, name="invoice-issue"),
     path("hoa-don/<uuid:invoice_id>/huy/", views.invoice_cancel, name="invoice-cancel"),
+    path("tien-coc/", deposit_views.deposit_list, name="deposits"),
     path("thanh-toan/", views.object_list, {"resource": "payments"}, name="payments"),
     path("thanh-toan/ghi-nhan/", views.payment_create, name="payment-create"),
     path("thanh-toan/<uuid:payment_id>/huy/", views.payment_void, name="payment-void"),

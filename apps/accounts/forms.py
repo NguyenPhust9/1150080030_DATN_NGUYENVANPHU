@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import ValidationError
 
+from apps.rentals.date_widgets import VNDateInput
 from apps.rentals.models import Building, Tenant
 from apps.rentals.permissions import (
     can_lock_or_unlock_user,
@@ -106,9 +107,9 @@ class TenantProfileForm(forms.ModelForm):
             "phone": forms.TextInput(attrs={"class": "form-control", "placeholder": "09xxxxxxxx"}),
             "email": forms.EmailInput(attrs={"class": "form-control", "placeholder": "email@example.com"}),
             "gender": forms.Select(attrs={"class": "form-control"}),
-            "date_of_birth": forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+            "date_of_birth": VNDateInput(),
             "identity_number": forms.TextInput(attrs={"class": "form-control", "placeholder": "Số CCCD 12 số"}),
-            "identity_issued_date": forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+            "identity_issued_date": VNDateInput(),
             "permanent_address": forms.Textarea(attrs={"class": "form-control", "rows": 3, "placeholder": "Địa chỉ hộ khẩu thường trú"}),
             "emergency_contact": forms.TextInput(attrs={"class": "form-control", "placeholder": "Tên người thân - Số điện thoại"}),
         }

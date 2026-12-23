@@ -81,7 +81,7 @@
   tenantLabels.forEach((l) => l.querySelector("input").addEventListener("change", syncTenants));
   tenantSearch.addEventListener("input", () => {
     const q = tenantSearch.value.trim().toLowerCase();
-    tenantLabels.forEach((l) => { l.hidden = q && !l.textContent.toLowerCase().includes(q); });
+    tenantLabels.forEach((l) => { l.hidden = q && !(l.textContent + " " + l.dataset.phone).toLowerCase().includes(q); });
   });
   syncTenants();
 
@@ -96,15 +96,6 @@
     const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec((value || "").trim());
     return iso ? new Date(+iso[1], +iso[2] - 1, +iso[3]) : null;
   }
-  [start, end].forEach((input) => {
-    input.addEventListener("input", (e) => {
-      if (e.inputType && e.inputType.startsWith("delete")) return;
-      let digits = input.value.replace(/\D/g, "").slice(0, 8);
-      if (digits.length > 4) digits = digits.slice(0, 2) + "/" + digits.slice(2, 4) + "/" + digits.slice(4);
-      else if (digits.length > 2) digits = digits.slice(0, 2) + "/" + digits.slice(2);
-      input.value = digits;
-    });
-  });
   if (!start.value && !isEditing) start.value = toVN(new Date());
   document.querySelectorAll(".cf-quick [data-months]").forEach((btn) => {
     btn.addEventListener("click", () => {

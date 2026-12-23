@@ -359,14 +359,16 @@ class BillingAndPaymentTests(TestCase):
         self.assertEqual(invoice.status, Invoice.Status.ISSUED)
         self.assertTrue(self.tenant_user1.notifications.filter(title__icontains=invoice.code).exists())
 
-        # Editing non-draft invoice is blocked
+        # Issued but unpaid invoices can still be edited (same as QL_PhongTro); items are kept
         res = self.client.post(
             reverse("invoice-update", args=[invoice.id]),
-            {"due_date": due.isoformat(), "discount": "500000", "notes": "Hack"},
+            {"due_date": due.isoformat(), "discount": "100000", "notes": "Sửa sau phát hành"},
         )
         self.assertEqual(res.status_code, 302)
         invoice.refresh_from_db()
-        self.assertEqual(invoice.discount, Decimal("80000"))
+        self.assertEqual(invoice.discount, Decimal("100000"))
+        self.assertEqual(invoice.total_amount, Decimal("3830000"))
+        self.assertEqual(invoice.status, Invoice.Status.ISSUED)
 
     def test_bulk_invoice_generation_and_cancel_invoice_with_reason(self):
         self.client.force_login(self.owner1)

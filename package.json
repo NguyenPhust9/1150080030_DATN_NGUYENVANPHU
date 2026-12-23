@@ -4,6 +4,8 @@
   "private": true,
   "description": "Frontend assets for the Django rental management application",
   "dependencies": {
+    "html2canvas": "^1.4.1",
+    "jspdf": "^2.5.2",
     "lucide": "^1.0.0",
     "three": "0.180.0"
   },

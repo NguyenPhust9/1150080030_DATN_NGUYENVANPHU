@@ -12,9 +12,9 @@ from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
-from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.rentals.date_widgets import format_vn_date, parse_vn_date
 from apps.rentals.permissions import (
     ROLE_LABELS,
     ROLE_ORDER,
@@ -523,16 +523,14 @@ def login_history_list(request):
     else:
         selected_user = ""
 
-    parsed_from = parse_date(date_from) if date_from else None
-    parsed_to = parse_date(date_to) if date_to else None
+    parsed_from = parse_vn_date(date_from) if date_from else None
+    parsed_to = parse_vn_date(date_to) if date_to else None
     if parsed_from:
         queryset = queryset.filter(occurred_at__date__gte=parsed_from)
-    else:
-        date_from = ""
+    date_from = format_vn_date(parsed_from)
     if parsed_to:
         queryset = queryset.filter(occurred_at__date__lte=parsed_to)
-    else:
-        date_to = ""
+    date_to = format_vn_date(parsed_to)
 
     paginator = Paginator(queryset, 20)
     page_obj = paginator.get_page(request.GET.get("page"))

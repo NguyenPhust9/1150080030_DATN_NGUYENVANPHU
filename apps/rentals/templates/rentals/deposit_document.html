@@ -1,0 +1,56 @@
+{% load static %}<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Biên bản quyết toán tiền cọc {{ contract.code }}</title>
+<link rel="stylesheet" href="{% static 'css/toast.css' %}">
+<style>
+body { margin: 0; padding: 24px 16px; background: #f3f4f6; font-family: Arial, "Segoe UI", sans-serif; }
+.share-page { max-width: 800px; margin: 0 auto; }
+.share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.share-bar .spacer { flex: 1; }
+.share-bar a, .share-bar button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; color: #111827; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.share-bar .primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.share-bar form { margin: 0; }
+.share-bar .danger { color: #b91c1c; border-color: #fecaca; }
+.share-card { background: #fff; border-radius: 12px; padding: 28px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.flash { max-width: 800px; margin: 0 auto 12px; padding: 10px 14px; border-radius: 8px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 14px; }
+.flash.error { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+@media print { body { background: #fff; padding: 0; } .share-bar, .flash { display: none; } .share-card { box-shadow: none; padding: 0; } }
+@media (max-width: 600px) { .share-card { padding: 16px; } }
+</style>
+</head>
+<body>
+{% for message in messages %}<div class="flash{% if message.tags == 'error' %} error{% endif %}">{{ message }}</div>{% endfor %}
+<main class="share-page">
+  <div class="share-bar" data-invoice='{"code": "{{ contract.code|escapejs }}", "filePrefix": "bien-ban-coc"}'>
+    {% if is_tenant %}
+    <a href="{% url 'tenant-contracts' %}">← Hợp đồng của tôi</a>
+    {% else %}
+    <a href="{% url 'contract-detail' contract.id %}#tien-coc">← Về hợp đồng {{ contract.code }}</a>
+    <a href="{% url 'deposits' %}">Danh sách tiền cọc</a>
+    {% endif %}
+    <span class="spacer"></span>
+    <button type="button" onclick="window.print()">In biên bản</button>
+    <button type="button" data-invoice-action="copy-image" data-pdf-source="page">Sao chép ảnh</button>
+    <button type="button" class="primary" data-invoice-action="pdf" data-pdf-source="page">Xuất PDF</button>
+  </div>
+  <div class="share-card">
+    {% include "includes/deposit_sheet.html" %}
+  </div>
+  {% if not is_tenant %}
+  <div class="share-bar" style="margin-top:12px;justify-content:flex-end;">
+    <form method="post" action="{% url 'deposit-settle-cancel' contract.id %}" data-confirm="Hủy quyết toán tiền cọc hợp đồng {{ contract.code }}? Các giao dịch cấn trừ hóa đơn sẽ bị hủy và tiền cọc trở về trạng thái Đang giữ." data-confirm-danger data-confirm-ok="Hủy quyết toán">
+      {% csrf_token %}
+      <button type="submit" class="danger">Hủy quyết toán (khi nhập sai)</button>
+    </form>
+  </div>
+  {% endif %}
+</main>
+<link rel="stylesheet" href="{% static 'css/confirm-dialog.css' %}?v=turnover-b">
+{% include "includes/confirm_dialog.html" %}
+<script src="{% static 'js/invoice-actions.js' %}?v=inv-i" data-h2c="{% static 'vendor/html2canvas.min.js' %}" data-jspdf="{% static 'vendor/jspdf.umd.min.js' %}"></script>
+</body>
+</html>

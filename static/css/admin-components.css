@@ -113,8 +113,8 @@
 .management-app main.content .list-summary > span { flex-wrap: wrap; }
 .management-app main.content .list-summary strong { color: var(--admin-accent); font-weight: 500; }
 .management-app main.content :is(.table-wrap, .warm-table-wrap) { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
-.management-app main.content table { font-size: 14px; font-variant-numeric: tabular-nums; }
-.management-app main.content th {
+.management-app main.content table:not(.inv-sheet table) { font-size: 14px; font-variant-numeric: tabular-nums; }
+.management-app main.content th:not(.inv-sheet th) {
   padding: 12px;
   border-bottom: 1px solid var(--admin-line);
   background: var(--admin-info-bg);
@@ -125,10 +125,10 @@
   text-transform: none;
   letter-spacing: 0;
 }
-.management-app main.content td { padding: 12px; border-bottom: 1px solid var(--admin-line); vertical-align: middle; }
-.management-app main.content tbody tr:last-child td { border-bottom: 0; }
-.management-app main.content tbody tr:hover td { background: var(--admin-bg); }
-.management-app main.content tbody tr:focus-within td { background: var(--admin-soft); }
+.management-app main.content td:not(.inv-sheet td) { padding: 12px; border-bottom: 1px solid var(--admin-line); vertical-align: middle; }
+.management-app main.content tbody tr:last-child td:not(.inv-sheet td) { border-bottom: 0; }
+.management-app main.content tbody tr:hover td:not(.inv-sheet td) { background: var(--admin-bg); }
+.management-app main.content tbody tr:focus-within td:not(.inv-sheet td) { background: var(--admin-soft); }
 .management-app main.content td .btn { min-height: 32px; padding: 6px 10px; font-size: 13px; }
 .management-app main.content th.row-number,
 .management-app main.content td.row-number { width: 56px; color: var(--admin-muted); text-align: center; }

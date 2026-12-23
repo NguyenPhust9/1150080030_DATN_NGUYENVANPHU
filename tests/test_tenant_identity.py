@@ -139,7 +139,7 @@ class TenantIdentityTests(TestCase):
         TenantIdentityImage.objects.create(tenant=self.tenant, side="front", public_id="private/render")
         response = self.client.get(reverse("tenant-update", args=[self.tenant.pk]))
         self.assertContains(response, 'enctype="multipart/form-data"')
-        self.assertContains(response, 'value="1998-05-20"')
+        self.assertContains(response, 'value="20/05/1998"')
         self.assertContains(response, 'id="tenant-images"')
         self.assertNotContains(response, "private/render")
         self.assertContains(response, reverse("tenant-identity-image", args=[self.tenant.pk, "front"]))

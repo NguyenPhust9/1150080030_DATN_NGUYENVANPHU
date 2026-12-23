@@ -434,7 +434,7 @@ def prorated_rent(contract: Contract, period: date) -> tuple[Decimal, str]:
     amount = (contract.monthly_rent * days / days_in_month / 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * 1000
     first = max(contract.start_date, period_start)
     last = min(contract.effective_end_date, period_end)
-    return amount, f"Tiền phòng tháng {month} ({days}/{days_in_month} ngày: {first:%d/%m}–{last:%d/%m})"
+    return amount, f"Tiền phòng tháng {month} ({days}/{days_in_month} ngày: {first:%d/%m/%Y}–{last:%d/%m/%Y})"
 
 
 def _computed_room_status(room: Room, contracts, today: date) -> tuple[str, date | None]:
@@ -880,6 +880,61 @@ def remove_invoice_item(invoice: Invoice, item_id) -> None:
         raise ValidationError("Không tìm thấy mục chi tiết hóa đơn.")
     item.delete()
     recalculate_invoice(invoice)
+
+
+EDITABLE_INVOICE_STATUSES = (
+    Invoice.Status.DRAFT,
+    Invoice.Status.ISSUED,
+    Invoice.Status.OVERDUE,
+    Invoice.Status.PARTIAL,
+)
+
+
+@transaction.atomic
+def update_invoice(invoice: Invoice, *, due_date, discount: Decimal, notes: str, items) -> Invoice:
+    """Sửa hóa đơn chưa thu đủ: hạn, giảm trừ, ghi chú và các dòng tiền.
+
+    ``items``: danh sách dict {id (tùy chọn), description, quantity, unit_price, service}.
+    Dòng có id được cập nhật, dòng không có id được thêm, dòng cũ không còn trong danh sách bị xóa.
+    """
+    invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if invoice.status not in EDITABLE_INVOICE_STATUSES:
+        raise ValidationError("Chỉ sửa được hóa đơn chưa thanh toán đủ và chưa bị hủy.")
+    if not items:
+        raise ValidationError("Hóa đơn phải có ít nhất một khoản thu.")
+    if discount < 0:
+        raise ValidationError("Giảm trừ không được âm.")
+    existing = {str(item.pk): item for item in invoice.items.all()}
+    keep = set()
+    for row in items:
+        quantity, unit_price = row["quantity"], row["unit_price"]
+        if quantity <= 0:
+            raise ValidationError(f"Số lượng của khoản \"{row['description']}\" phải lớn hơn 0.")
+        if unit_price < 0:
+            raise ValidationError(f"Đơn giá của khoản \"{row['description']}\" không được âm.")
+        amount = (quantity * unit_price).quantize(Decimal("0.01"))
+        item = existing.get(str(row.get("id") or ""))
+        if item is None:
+            item = InvoiceItem(invoice=invoice, service=row.get("service"))
+        item.description = row["description"]
+        item.quantity = quantity
+        item.unit_price = unit_price
+        item.amount = amount
+        item.save()
+        keep.add(str(item.pk))
+    for pk, item in existing.items():
+        if pk not in keep:
+            item.delete()
+    invoice.due_date = due_date
+    invoice.discount = discount
+    invoice.notes = notes
+    invoice.save(update_fields=("due_date", "discount", "notes", "updated_at"))
+    invoice = recalculate_invoice(invoice)
+    if invoice.total_amount < invoice.paid_amount:
+        raise ValidationError(
+            f"Tổng tiền sau khi sửa ({invoice.total_amount:,.0f} đ) nhỏ hơn số đã thu ({invoice.paid_amount:,.0f} đ)."
+        )
+    return invoice
 
 
 @transaction.atomic

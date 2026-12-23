@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import date, datetime, time
 from decimal import Decimal
 
 from django import forms
@@ -7,11 +7,14 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils import timezone
 
+from .date_widgets import VNDateInput, VNMonthInput, localize_date_fields
 from .models import (
+    MANUAL_PAYMENT_METHODS,
     Building,
     Contract,
     ContractMember,
     ContractService,
+    DepositDeduction,
     Incident,
     Invoice,
     InvoiceItem,
@@ -44,6 +47,7 @@ class StyledModelForm(forms.ModelForm):
     def __init__(self, *args, user=None, **kwargs):
         self.user = user
         super().__init__(*args, **kwargs)
+        localize_date_fields(self)
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-control")
 
@@ -245,10 +249,7 @@ DATE_INPUT_FORMATS = ["%d/%m/%Y", "%Y-%m-%d"]
 
 
 def _vn_date_widget():
-    return forms.DateInput(
-        format="%d/%m/%Y",
-        attrs={"placeholder": "dd/mm/yyyy", "inputmode": "numeric", "maxlength": "10", "autocomplete": "off"},
-    )
+    return VNDateInput()
 
 
 class ContractForm(StyledModelForm):
@@ -322,7 +323,7 @@ class ContractForm(StyledModelForm):
                 tenants_qs = tenants_qs.filter(is_active=True)
             self.fields["representative"].queryset = tenants_qs
         self.fields["members"].queryset = self.fields["representative"].queryset.order_by("full_name")
-        self.fields["members"].label_from_instance = lambda t: f"{t.full_name} • {t.phone}" if t.phone else t.full_name
+        self.fields["members"].label_from_instance = lambda t: t.full_name
         self.fields["representative"].label_from_instance = lambda t: t.full_name
         services_qs = get_accessible_services(user) if user is not None else Service.objects.all()
         self.service_catalog = [
@@ -514,7 +515,7 @@ class ContractForm(StyledModelForm):
 class ContractRenewForm(forms.Form):
     new_end_date = forms.DateField(
         label="Ngày kết thúc mới",
-        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+        widget=VNDateInput(),
     )
     new_monthly_rent = forms.DecimalField(
         label="Giá thuê mới (để trống nếu giữ nguyên)",
@@ -534,7 +535,7 @@ class ContractRenewForm(forms.Form):
 class ContractTerminateForm(forms.Form):
     move_out_date = forms.DateField(
         label="Ngày trả phòng thực tế",
-        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+        widget=VNDateInput(),
     )
     electricity_end = forms.DecimalField(
         label="Chỉ số điện chốt (kWh)",
@@ -560,7 +561,7 @@ class ContractTerminateForm(forms.Form):
     due_date = forms.DateField(
         label="Hạn thanh toán hóa đơn tất toán",
         required=False,
-        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+        widget=VNDateInput(),
     )
     reason = forms.CharField(
         label="Lý do / ghi chú",
@@ -739,13 +740,13 @@ class InvoiceCreateForm(forms.Form):
     period = forms.DateField(
         label="Kỳ hóa đơn (tháng)",
         initial=lambda: date.today().replace(day=1),
-        input_formats=["%Y-%m", "%Y-%m-%d"],
-        widget=forms.DateInput(format="%Y-%m", attrs={"class": "form-control", "type": "month"}),
+        input_formats=["%m/%Y", "%Y-%m", "%d/%m/%Y", "%Y-%m-%d"],
+        widget=VNMonthInput(),
     )
     due_date = forms.DateField(
         label="Hạn thanh toán",
         initial=lambda: date.today().replace(day=10),
-        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+        widget=VNDateInput(),
     )
     surcharge = forms.DecimalField(
         label="Phụ thu",
@@ -798,7 +799,7 @@ class InvoiceCreateForm(forms.Form):
     )
     payment_method = forms.ChoiceField(
         label="Hình thức thanh toán",
-        choices=Payment.Method.choices,
+        choices=MANUAL_PAYMENT_METHODS,
         required=False,
         initial=Payment.Method.CASH,
         widget=forms.Select(attrs={"class": "form-control"}),
@@ -848,12 +849,12 @@ class InvoiceBulkCreateForm(forms.Form):
     period = forms.DateField(
         label="Kỳ hóa đơn (ngày 01 của tháng)",
         initial=lambda: date.today().replace(day=1),
-        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+        widget=VNDateInput(),
     )
     due_date = forms.DateField(
         label="Hạn thanh toán",
         initial=lambda: date.today().replace(day=10),
-        widget=forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+        widget=VNDateInput(),
     )
     status = forms.ChoiceField(
         label="Trạng thái hóa đơn",
@@ -871,23 +872,6 @@ class InvoiceBulkCreateForm(forms.Form):
             self.fields["building"].queryset = get_accessible_buildings(user).filter(is_active=True)
 
 
-class InvoiceDraftUpdateForm(StyledModelForm):
-    class Meta:
-        model = Invoice
-        fields = ("due_date", "discount", "notes")
-        widgets = {
-            "due_date": forms.DateInput(attrs={"type": "date"}),
-            "notes": forms.Textarea(attrs={"rows": 2}),
-        }
-
-    def clean(self):
-        if self.instance and self.instance.pk:
-            db_status = Invoice.objects.filter(pk=self.instance.pk).values_list("status", flat=True).first()
-            if db_status and db_status != Invoice.Status.DRAFT:
-                raise forms.ValidationError("Chỉ có thể chỉnh sửa hóa đơn khi đang ở trạng thái Bản nháp.")
-        return super().clean()
-
-
 class InvoiceItemForm(StyledModelForm):
     class Meta:
         model = InvoiceItem
@@ -898,6 +882,228 @@ class InvoiceItemForm(StyledModelForm):
         self.fields["service"].required = False
         if user is not None:
             self.fields["service"].queryset = get_accessible_services(user).filter(is_active=True)
+
+
+class InvoicePaymentForm(forms.Form):
+    """Thanh toán nhanh một hóa đơn (popup như QL_PhongTro): toàn phần hoặc một phần."""
+
+    MODE_CHOICES = (("full", "Thanh toán toàn phần"), ("partial", "Thanh toán một phần"))
+
+    mode = forms.ChoiceField(choices=MODE_CHOICES, initial="full", widget=forms.RadioSelect)
+    amount = forms.DecimalField(label="Số tiền thanh toán (VNĐ)", max_digits=14, decimal_places=2, min_value=Decimal("1"))
+    method = forms.ChoiceField(label="Phương thức thanh toán", choices=MANUAL_PAYMENT_METHODS, initial=Payment.Method.CASH)
+    bank = forms.CharField(label="Ngân hàng / Ví", max_length=60, required=False)
+    reference = forms.CharField(label="Số giao dịch / Mã tham chiếu", max_length=100, required=False)
+    paid_date = forms.DateField(label="Ngày thanh toán", widget=VNDateInput())
+    notes = forms.CharField(label="Ghi chú", max_length=500, required=False)
+
+    def __init__(self, *args, invoice=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.invoice = invoice
+        if invoice is not None:
+            self.fields["amount"].initial = invoice.balance
+        self.fields["paid_date"].initial = timezone.localdate()
+
+    def clean(self):
+        cleaned = super().clean()
+        invoice = self.invoice
+        amount = cleaned.get("amount")
+        if invoice is None or amount is None:
+            return cleaned
+        balance = invoice.balance
+        if cleaned.get("mode") == "full":
+            cleaned["amount"] = balance
+        elif amount >= balance:
+            self.add_error("amount", "Thanh toán một phần phải nhỏ hơn số còn nợ. Muốn trả hết hãy chọn Toàn phần.")
+        if cleaned.get("paid_date") and cleaned["paid_date"] > timezone.localdate():
+            self.add_error("paid_date", "Ngày thanh toán không được sau hôm nay.")
+        return cleaned
+
+    def payment_kwargs(self):
+        data = self.cleaned_data
+        paid_date = data["paid_date"]
+        now = timezone.localtime()
+        paid_at = now if paid_date == now.date() else timezone.make_aware(datetime.combine(paid_date, time(12, 0)))
+        notes = data.get("notes", "").strip()
+        bank = data.get("bank", "").strip()
+        if bank:
+            notes = f"Ngân hàng/Ví: {bank}" + (f"\n{notes}" if notes else "")
+        return {
+            "amount": data["amount"],
+            "method": data["method"],
+            "paid_at": paid_at,
+            "reference": data.get("reference", "").strip(),
+            "notes": notes,
+        }
+
+
+class DepositReceiveForm(forms.Form):
+    """Ghi nhận đã thu tiền cọc của hợp đồng."""
+
+    amount = forms.DecimalField(label="Số tiền cọc đã thu (VNĐ)", max_digits=14, decimal_places=2, min_value=Decimal("1"),
+                                widget=forms.NumberInput(attrs={"step": "1000"}))
+    received_date = forms.DateField(label="Ngày thu cọc", widget=VNDateInput())
+    method = forms.ChoiceField(label="Phương thức", choices=Contract.DepositMethod.choices, initial=Contract.DepositMethod.CASH)
+    reference = forms.CharField(label="Mã giao dịch", max_length=100, required=False,
+                                widget=forms.TextInput(attrs={"placeholder": "Nếu chuyển khoản"}))
+    notes = forms.CharField(label="Ghi chú", max_length=500, required=False)
+
+    def __init__(self, *args, contract=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if contract is not None:
+            self.fields["amount"].initial = int(contract.deposit_amount)
+            today = timezone.localdate()
+            self.fields["received_date"].initial = min(contract.start_date, today)
+
+    def clean_received_date(self):
+        value = self.cleaned_data["received_date"]
+        if value > timezone.localdate():
+            raise forms.ValidationError("Ngày thu cọc không được ở tương lai.")
+        return value
+
+
+class DepositSettleForm(forms.Form):
+    """Quyết toán tiền cọc. Các khoản khấu trừ khác gửi dạng mảng: deduction_kind/description/amount."""
+
+    MODE_CHOICES = (("refund", "Hoàn cọc cho khách"), ("forfeit", "Không hoàn cọc (khách vi phạm hợp đồng)"))
+    DEDUCTION_KINDS = [choice for choice in DepositDeduction.Kind.choices if choice[0] != DepositDeduction.Kind.DEBT]
+    QUICK_DEDUCTIONS = (
+        ("cleaning", "Vệ sinh phòng"),
+        ("damage", "Sửa chữa hư hỏng"),
+        ("damage", "Mất chìa khóa / thẻ từ"),
+        ("utility", "Điện nước chốt khi trả phòng"),
+    )
+
+    mode = forms.ChoiceField(choices=MODE_CHOICES, initial="refund", widget=forms.RadioSelect)
+    invoices = forms.MultipleChoiceField(required=False, widget=forms.CheckboxSelectMultiple)
+    settled_date = forms.DateField(label="Ngày quyết toán", widget=VNDateInput())
+    refund_method = forms.ChoiceField(label="Phương thức hoàn cọc", required=False,
+                                      choices=[("", "— Chọn phương thức —"), *Contract.DepositMethod.choices],
+                                      initial=Contract.DepositMethod.CASH)
+    refund_reference = forms.CharField(label="Mã giao dịch hoàn cọc", max_length=100, required=False)
+    notes = forms.CharField(label="Ghi chú", required=False, widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, open_invoices=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["invoices"].choices = [(str(inv.pk), inv.code) for inv in open_invoices]
+        self.fields["invoices"].initial = [str(inv.pk) for inv in open_invoices]
+        today = timezone.localdate()
+        self.fields["settled_date"].initial = today
+        self.deduction_rows = []
+
+    def clean_settled_date(self):
+        value = self.cleaned_data["settled_date"]
+        if value > timezone.localdate():
+            raise forms.ValidationError("Ngày quyết toán không được ở tương lai.")
+        return value
+
+    def clean(self):
+        cleaned = super().clean()
+        kinds = self.data.getlist("deduction_kind") if hasattr(self.data, "getlist") else []
+        descriptions = self.data.getlist("deduction_description") if hasattr(self.data, "getlist") else []
+        amounts = self.data.getlist("deduction_amount") if hasattr(self.data, "getlist") else []
+        valid_kinds = {code for code, _ in self.DEDUCTION_KINDS}
+        rows, errors = [], []
+        for index, (kind, description, raw) in enumerate(zip(kinds, descriptions, amounts, strict=False), start=1):
+            description = description.strip()
+            raw = (raw or "").replace(".", "").replace(",", "").strip()
+            self.deduction_rows.append({"kind": kind, "description": description, "amount": raw})
+            if not description and not raw:
+                continue
+            if kind not in valid_kinds:
+                errors.append(f"Dòng khấu trừ {index}: loại không hợp lệ.")
+                continue
+            if not description:
+                errors.append(f"Dòng khấu trừ {index}: nhập nội dung.")
+                continue
+            try:
+                amount = Decimal(raw)
+            except Exception:
+                errors.append(f"Dòng khấu trừ {index}: số tiền không hợp lệ.")
+                continue
+            if amount <= 0:
+                errors.append(f"Dòng khấu trừ {index}: số tiền phải lớn hơn 0.")
+                continue
+            rows.append({"kind": kind, "description": description[:255], "amount": amount})
+        for message in errors:
+            self.add_error(None, message)
+        cleaned["deductions"] = rows
+        return cleaned
+
+
+class InvoiceEditForm(forms.Form):
+    """Chỉnh sửa hóa đơn chưa thu đủ: hạn thanh toán, giảm trừ, ghi chú và các khoản thu."""
+
+    due_date = forms.DateField(label="Hạn thanh toán", widget=VNDateInput())
+    discount = forms.DecimalField(label="Giảm trừ (VNĐ)", max_digits=14, decimal_places=2, min_value=Decimal("0"),
+                                  initial=0, widget=forms.NumberInput(attrs={"class": "form-control", "step": "1000"}))
+    notes = forms.CharField(label="Ghi chú", required=False,
+                            widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}))
+    items_payload = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, invoice=None, user=None, **kwargs):
+        self.invoice = invoice
+        if invoice is not None and not kwargs.get("data") and not args:
+            kwargs.setdefault("initial", {}).update({
+                "due_date": invoice.due_date, "discount": invoice.discount, "notes": invoice.notes,
+            })
+        super().__init__(*args, **kwargs)
+        services = get_accessible_services(user) if user is not None else Service.objects.all()
+        self.service_catalog = [
+            {"id": str(s.id), "name": s.name, "price": float(s.unit_price), "unit": s.get_unit_display()}
+            for s in services.filter(is_active=True).order_by("name")
+        ]
+
+    def initial_items(self):
+        if self.is_bound:
+            try:
+                rows = json.loads(self.data.get("items_payload") or "null")
+            except ValueError:
+                rows = None
+            if isinstance(rows, list):
+                return rows
+        return [
+            {"id": str(i.id), "description": i.description, "quantity": float(i.quantity),
+             "unit_price": float(i.unit_price), "service_id": str(i.service_id or "")}
+            for i in self.invoice.items.order_by("created_at")
+        ]
+
+    def clean_items_payload(self):
+        raw = self.cleaned_data.get("items_payload")
+        if not raw:
+            return None  # không gửi danh sách khoản thu: giữ nguyên các khoản hiện có
+        try:
+            rows = json.loads(raw)
+        except (TypeError, ValueError):
+            raise forms.ValidationError("Dữ liệu khoản thu không hợp lệ.") from None
+        if not isinstance(rows, list) or not rows or len(rows) > 50:
+            raise forms.ValidationError("Hóa đơn phải có từ 1 đến 50 khoản thu.")
+        allowed = {s["id"] for s in self.service_catalog}
+        own_ids = {str(pk) for pk in self.invoice.items.values_list("pk", flat=True)}
+        services = {str(s.pk): s for s in Service.objects.filter(pk__in=allowed)}
+        items = []
+        for row in rows:
+            if not isinstance(row, dict):
+                raise forms.ValidationError("Dữ liệu khoản thu không hợp lệ.")
+            description = str(row.get("description") or "").strip()[:255]
+            if not description:
+                raise forms.ValidationError("Khoản thu nào cũng phải có nội dung.")
+            try:
+                quantity = Decimal(str(row.get("quantity")))
+                unit_price = Decimal(str(row.get("unit_price")))
+            except (ArithmeticError, ValueError):
+                raise forms.ValidationError(f"Số lượng hoặc đơn giá của \"{description}\" không hợp lệ.") from None
+            if not quantity.is_finite() or not unit_price.is_finite():
+                raise forms.ValidationError(f"Số lượng hoặc đơn giá của \"{description}\" không hợp lệ.")
+            item_id = str(row.get("id") or "")
+            items.append({
+                "id": item_id if item_id in own_ids else None,
+                "description": description,
+                "quantity": quantity.quantize(Decimal("0.01")),
+                "unit_price": unit_price.quantize(Decimal("0.01")),
+                "service": services.get(str(row.get("service_id") or "")),
+            })
+        return items
 
 
 class InvoiceCancelForm(forms.Form):
@@ -919,7 +1125,8 @@ class PaymentCreateForm(StyledModelForm):
 
     def __init__(self, *args, user=None, initial_invoice=None, **kwargs):
         super().__init__(*args, user=user, **kwargs)
-        self.fields["paid_at"].initial = timezone.now().strftime("%Y-%m-%dT%H:%M")
+        self.fields["method"].choices = MANUAL_PAYMENT_METHODS
+        self.fields["paid_at"].initial = timezone.localtime().replace(second=0, microsecond=0)
         if user is not None:
             qs = (
                 get_accessible_invoices(user)

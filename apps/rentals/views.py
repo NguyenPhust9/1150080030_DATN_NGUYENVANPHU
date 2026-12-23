@@ -27,6 +27,9 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 from .contract_document import build_contract_blocks, build_contract_docx
+from .date_widgets import parse_vn_date
+from .invoice_views import attach_actions, sheet_context
+from .deposits import deposit_preview, deposit_totals, settlement_summary
 from .invoice_builder import contract_meter_prices, create_invoice_from_lines, invoice_form_data
 from .chat_presence import offline_presence, presence_for_users
 from .chat_media import prepare_chat_images, upload_chat_images, remove_chat_uploads, chat_image_url, ChatUploadError
@@ -46,12 +49,13 @@ from .forms import (
     ContractRenewForm,
     ContractServiceForm,
     ContractTerminateForm,
+    DepositReceiveForm,
     IncidentManageForm,
     InvoiceBulkCreateForm,
     InvoiceCancelForm,
     InvoiceCreateForm,
-    InvoiceDraftUpdateForm,
     InvoiceItemForm,
+    InvoicePaymentForm,
     MeterReadingForm,
     NotificationCreateForm,
     PaymentCreateForm,
@@ -113,7 +117,6 @@ from .services import (
     get_previous_meter_reading_value,
     issue_invoice,
     notify_expiring_contracts,
-    recalculate_invoice,
     room_turnover_info,
     record_payment,
     remove_contract_member,
@@ -432,6 +435,7 @@ def dashboard(request):
         "recent_invoices": invoices.select_related("contract__room__building")[:8],
         "expiring_contracts": contracts.filter(status=Contract.Status.ACTIVE).select_related("room", "representative").order_by("end_date")[:8],
         "monthly_data": monthly_data,
+        "deposit_totals": deposit_totals(contracts),
     }
     return render(request, "rentals/dashboard.html", context)
 
@@ -670,6 +674,10 @@ def object_list(request, resource):
     if resource == "contracts":
         for contract in page_obj.object_list:
             contract.listing = contract_presentation(contract, context["today"])
+    if resource == "invoices":
+        for invoice in page_obj.object_list:
+            attach_actions(request, invoice)
+        context["payment_form"] = InvoicePaymentForm()
     if resource == "buildings":
         for building in page_obj.object_list:
             amenity_names = list(Amenity.objects.filter(rooms__building=building).values_list("name", flat=True).distinct())
@@ -708,9 +716,9 @@ def room_map(request):
         computed, related_date = turnover.get(room.id, (None, None))
         room.turnover_note = ""
         if room.status == Room.Status.CLEANING and computed == Room.Status.CLEANING and related_date:
-            room.turnover_note = f"Trống từ {related_date + timedelta(days=1):%d/%m}"
+            room.turnover_note = f"Trống từ {related_date + timedelta(days=1):%d/%m/%Y}"
         elif room.status == Room.Status.RESERVED and computed == Room.Status.RESERVED and related_date:
-            room.turnover_note = f"Khách vào {related_date:%d/%m}"
+            room.turnover_note = f"Khách vào {related_date:%d/%m/%Y}"
     valid_statuses = {choice for choice, _ in Room.Status.choices}
     if status in valid_statuses:
         displayed_rooms = [room for room in displayed_rooms if room.status == status]
@@ -1077,6 +1085,9 @@ def contract_detail(request, contract_id):
             "cleaning_days": contract.room.building.cleaning_days,
             "electricity_start": meter_starts.get(MeterReading.MeterType.ELECTRICITY),
             "water_start": meter_starts.get(MeterReading.MeterType.WATER),
+            "deposit_receive_form": DepositReceiveForm(contract=contract),
+            "deposit_preview": deposit_preview(contract) if contract.deposit_status == Contract.DepositStatus.HELD else None,
+            "deposit_summary": settlement_summary(contract) if contract.deposit_is_settled else None,
         },
     )
 
@@ -1180,6 +1191,9 @@ def contract_terminate(request, contract_id):
     messages.success(request, message)
     for notice in getattr(terminated, "settlement_notices", []):
         messages.info(request, notice)
+    if terminated.deposit_status == Contract.DepositStatus.HELD:
+        messages.info(request, "Bước tiếp theo: quyết toán tiền cọc cho khách.")
+        return redirect("deposit-settle", contract_id=contract.id)
     return redirect("contract-detail", contract_id=contract.id)
 
 
@@ -1189,10 +1203,14 @@ def contract_cancel(request, contract_id):
     _require_operator(request.user)
     contract = get_object_or_404(get_accessible_contracts(request.user), pk=contract_id)
     try:
-        cancel_contract(contract, reason=request.POST.get("reason", "").strip())
+        cancelled = cancel_contract(contract, reason=request.POST.get("reason", "").strip())
         messages.success(request, f"Đã hủy hợp đồng {contract.code}.")
     except ValidationError as exc:
         messages.error(request, _extract_error_message(exc))
+        return redirect("contract-detail", contract_id=contract.id)
+    if cancelled.deposit_status == Contract.DepositStatus.HELD:
+        messages.info(request, "Khách đã đóng cọc: quyết toán tiền cọc (hoàn lại hoặc không hoàn nếu khách bỏ cọc).")
+        return redirect("deposit-settle", contract_id=contract.id)
     return redirect("contract-detail", contract_id=contract.id)
 
 
@@ -1298,12 +1316,7 @@ def api_meter_previous(request):
     if not room_id or not meter_type:
         return JsonResponse({"previous_value": "0"})
     room = get_object_or_404(get_accessible_rooms(request.user), pk=room_id)
-    period = None
-    if period_raw:
-        try:
-            period = timezone.datetime.strptime(period_raw, "%Y-%m-%d").date()
-        except ValueError:
-            period = None
+    period = parse_vn_date(period_raw) if period_raw else None
     prev_val = get_previous_meter_reading_value(room.id, meter_type, period)
     return JsonResponse({"previous_value": str(prev_val)})
 
@@ -1414,43 +1427,23 @@ def invoice_detail(request, invoice_id):
     _require_operator(request.user)
     invoice = get_object_or_404(
         get_accessible_invoices(request.user)
-        .select_related("contract__room__building", "contract__representative")
+        .select_related("contract__room__building__owner", "contract__representative")
         .prefetch_related("items__service", "payments__received_by"),
         pk=invoice_id,
     )
     item_form = InvoiceItemForm(user=request.user)
     cancel_form = InvoiceCancelForm()
+    attach_actions(request, invoice)
     return render(
         request,
         "rentals/invoice_detail.html",
         {
-            "invoice": invoice,
-            "items": invoice.items.all(),
-            "payments": invoice.payments.all(),
+            **sheet_context(invoice),
+            "payment_form": InvoicePaymentForm(),
             "item_form": item_form,
             "cancel_form": cancel_form,
         },
     )
-
-
-@login_required
-@require_http_methods(["GET", "POST"])
-def invoice_update(request, invoice_id):
-    _require_operator(request.user)
-    invoice = get_object_or_404(get_accessible_invoices(request.user), pk=invoice_id)
-    if invoice.status != Invoice.Status.DRAFT:
-        messages.error(request, "Chỉ có thể chỉnh sửa hóa đơn khi đang ở trạng thái bản nháp.")
-        return redirect("invoice-detail", invoice_id=invoice.id)
-    form = InvoiceDraftUpdateForm(request.POST or None, instance=invoice, user=request.user)
-    if form.is_valid():
-        try:
-            form.save()
-            recalculate_invoice(invoice)
-            messages.success(request, f"Đã cập nhật hóa đơn nháp {invoice.code}.")
-            return redirect("invoice-detail", invoice_id=invoice.id)
-        except ValidationError as exc:
-            form.add_error(None, _extract_error_message(exc))
-    return render(request, "rentals/form.html", {"form": form, "title": f"Chỉnh sửa hóa đơn nháp {invoice.code}"})
 
 
 @login_required
@@ -1673,9 +1666,18 @@ def tenant_portal(request):
     contracts = _tenant_contracts(tenant).select_related("room__building", "representative")
     invoices = Invoice.objects.filter(contract__in=contracts).exclude(status=Invoice.Status.CANCELLED)
     notifications = request.user.notifications.all()
+    active_contract = contracts.filter(status=Contract.Status.ACTIVE).first()
     context = {
         "tenant": tenant,
-        "active_contract": contracts.filter(status=Contract.Status.ACTIVE).first(),
+        "active_contract": active_contract,
+        "deposit_preview": (
+            deposit_preview(active_contract)
+            if active_contract and active_contract.deposit_status == Contract.DepositStatus.HELD
+            else None
+        ),
+        "settled_deposits": contracts.filter(deposit_status__in=Contract.SETTLED_DEPOSIT_STATUSES).order_by(
+            "-deposit_settled_date"
+        )[:3],
         "contracts": contracts.order_by("-start_date")[:5],
         "unpaid_invoices": invoices.exclude(status=Invoice.Status.PAID).order_by("due_date")[:8],
         "total_debt": invoices.aggregate(total=Sum("total_amount") - Sum("paid_amount"))["total"] or 0,

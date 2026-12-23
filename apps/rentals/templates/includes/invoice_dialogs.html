@@ -1,0 +1,74 @@
+{% load static %}
+<dialog id="invoice-view-dialog" class="inv-dialog inv-dialog-wide" aria-labelledby="invoice-view-title">
+  <header class="inv-dialog-head">
+    <div><h2 id="invoice-view-title">Chi tiết hóa đơn</h2><p>Thông tin chi tiết hóa đơn <span data-view-code></span></p></div>
+    <button type="button" class="inv-dialog-x" data-invoice-action="close" aria-label="Đóng">✕</button>
+  </header>
+  <div class="inv-dialog-body" data-view-body></div>
+  <footer class="inv-dialog-foot">
+    <button type="button" class="btn" data-invoice-action="close">Đóng</button>
+    <a class="btn" data-view-detail href="#">Mở trang chi tiết</a>
+    <button type="button" class="btn" data-invoice-action="copy-image"><i data-lucide="image"></i>Sao chép ảnh</button>
+    <a class="btn" data-view-html href="#" download data-invoice-action="html"><i data-lucide="download"></i>Tải HTML</a>
+    <button type="button" class="btn primary" data-invoice-action="pdf"><i data-lucide="file-down"></i>Xuất PDF</button>
+  </footer>
+</dialog>
+
+<dialog id="invoice-pay-dialog" class="inv-dialog" aria-labelledby="invoice-pay-title">
+  <header class="inv-dialog-head">
+    <div><h2 id="invoice-pay-title">Xác nhận thanh toán</h2><p>Tạo thanh toán cho hóa đơn <span data-pay-code></span></p></div>
+    <button type="button" class="inv-dialog-x" data-invoice-action="close" aria-label="Đóng">✕</button>
+  </header>
+  <form method="post" action="" class="inv-pay-form" data-today="{% now 'd/m/Y' %}" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="inv-pay-summary">
+      <h3>Thông tin hóa đơn</h3>
+      <div class="inv-pay-grid">
+        <div><span>Mã hóa đơn</span><strong data-pay-code></strong></div>
+        <div><span>Tháng/Năm</span><strong data-pay-period></strong></div>
+        <div><span>Tổng tiền</span><strong data-pay-total></strong></div>
+        <div><span>Đã thanh toán</span><strong class="is-green" data-pay-paid></strong></div>
+        <div class="wide"><span>Còn lại</span><strong class="is-red is-big" data-pay-balance></strong></div>
+      </div>
+    </div>
+
+    <div class="inv-pay-modes" role="radiogroup" aria-label="Hình thức thanh toán">
+      <label class="is-active"><input type="radio" name="mode" value="full" checked><span><strong>Toàn phần</strong><small>Trả hết số còn lại</small></span></label>
+      <label><input type="radio" name="mode" value="partial"><span><strong>Một phần</strong><small>Trả trước một khoản</small></span></label>
+    </div>
+
+    <div class="inv-pay-field">
+      <label for="pay-amount">Số tiền thanh toán (VNĐ) *</label>
+      <input id="pay-amount" class="form-control inv-pay-amount" type="number" name="amount" min="1" step="1000" required>
+      <small class="inv-pay-note">Tối đa có thể thanh toán: <strong data-pay-max></strong> <span data-pay-amount-text></span></small>
+    </div>
+
+    <div class="inv-pay-field">
+      <label for="pay-method">Phương thức thanh toán *</label>
+      <select id="pay-method" name="method" class="form-control">
+        {% for value, label in payment_form.fields.method.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <div class="inv-pay-transfer" data-pay-transfer hidden>
+      <h4>Thông tin chuyển khoản</h4>
+      <div class="inv-pay-row">
+        <div class="inv-pay-field"><label for="pay-bank">Ngân hàng / Ví</label><input id="pay-bank" class="form-control" name="bank" maxlength="60" placeholder="Ví dụ: Vietcombank, MoMo..."></div>
+        <div class="inv-pay-field"><label for="pay-ref">Số giao dịch / Mã tham chiếu</label><input id="pay-ref" class="form-control" name="reference" maxlength="100" placeholder="Mã giao dịch từ ngân hàng"></div>
+      </div>
+    </div>
+
+    <div class="inv-pay-row">
+      <div class="inv-pay-field"><label for="pay-date">Ngày thanh toán *</label><input id="pay-date" name="paid_date" class="form-control vn-date" data-vn-date="date" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" autocomplete="off"></div>
+      <div class="inv-pay-field"><label for="pay-notes">Ghi chú</label><input id="pay-notes" class="form-control" name="notes" maxlength="500" placeholder="Ghi chú về giao dịch..."></div>
+    </div>
+
+    <footer class="inv-dialog-foot">
+      <button type="button" class="btn" data-invoice-action="close">Hủy</button>
+      <button type="submit" class="btn primary"><i data-lucide="credit-card"></i>Xác nhận thanh toán</button>
+    </footer>
+  </form>
+</dialog>
+
+<script src="{% static 'js/invoice-actions.js' %}?v=inv-i" data-h2c="{% static 'vendor/html2canvas.min.js' %}" data-jspdf="{% static 'vendor/jspdf.umd.min.js' %}"></script>

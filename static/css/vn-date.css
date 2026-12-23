@@ -1,0 +1,6 @@
+.vn-date-wrap { position: relative; display: block; width: 100%; }
+.vn-date-wrap > input.vn-date { width: 100%; padding-right: 38px; }
+.vn-date-btn { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #6b7280; cursor: pointer; }
+.vn-date-btn:hover { background: #eff6ff; color: #2563eb; }
+.vn-date-btn:disabled { cursor: not-allowed; opacity: .4; }
+.vn-date-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }

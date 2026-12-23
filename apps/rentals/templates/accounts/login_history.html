@@ -21,8 +21,8 @@
       {% endfor %}
     </select>
     {% endif %}
-    <input type="date" name="date_from" value="{{ date_from }}" title="Từ ngày">
-    <input type="date" name="date_to" value="{{ date_to }}" title="Đến ngày">
+    <input type="text" name="date_from" value="{{ date_from }}" title="Từ ngày" placeholder="Từ ngày (dd/mm/yyyy)" data-vn-date="date" class="vn-date" inputmode="numeric" maxlength="10" autocomplete="off">
+    <input type="text" name="date_to" value="{{ date_to }}" title="Đến ngày" placeholder="Đến ngày (dd/mm/yyyy)" data-vn-date="date" class="vn-date" inputmode="numeric" maxlength="10" autocomplete="off">
     <button class="btn" type="submit">Lọc lịch sử</button>
     {% if q or event_type or selected_user or date_from or date_to %}
     <a class="btn" href="{% url 'login-history' %}">Xóa lọc</a>

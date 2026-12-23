@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/deposits.css' %}?v=dep-a">{% endblock %}
+{% block page_title %}Quyết toán tiền cọc {{ contract.code }}{% endblock %}
+{% block content %}
+<div class="dep-page">
+<div class="page-actions" style="flex-wrap:wrap;gap:10px;">
+  <a class="btn" href="{% url 'contract-detail' contract.id %}#tien-coc">← Về hợp đồng {{ contract.code }}</a>
+  <a class="btn" href="{% url 'deposits' %}">Danh sách tiền cọc</a>
+</div>
+
+{% if form.non_field_errors %}<div class="dep-alert">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+
+<form method="post" class="dep-settle" id="dep-settle-form" data-held="{{ preview.held|floatformat:0 }}"
+      data-confirm="Xác nhận quyết toán tiền cọc hợp đồng {{ contract.code }}? Các hóa đơn được chọn sẽ được cấn trừ từ tiền cọc." data-confirm-ok="Quyết toán" novalidate>
+  {% csrf_token %}
+  <div class="dep-main">
+    <section class="panel dep-head">
+      <div>
+        <span class="dep-eyebrow">Hợp đồng {{ contract.code }} · {{ contract.get_status_display }}</span>
+        <h2>Phòng {{ contract.room.number }} – {{ contract.room.building.name }}</h2>
+        <p class="muted">Khách thuê <strong>{{ contract.representative.full_name }}</strong>{% if contract.move_out_date %} · Trả phòng ngày <strong>{{ contract.move_out_date|date:"d/m/Y" }}</strong>{% endif %}</p>
+      </div>
+      <div class="dep-held">
+        <span>Tiền cọc đang giữ</span>
+        <strong>{{ preview.held|vnd }} đ</strong>
+        <small>Thu ngày {{ contract.deposit_received_date|date:"d/m/Y" }} · {{ contract.get_deposit_received_method_display|default:"—" }}</small>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3 class="dep-step"><span>1</span>Cấn trừ công nợ hóa đơn</h3>
+      {% if preview.open_invoices %}
+      <p class="muted dep-help">Các hóa đơn còn nợ được chọn sẵn. Hệ thống ghi giao dịch <b>"Cấn trừ tiền cọc"</b> vào từng hóa đơn, hóa đơn cũ trước.</p>
+      <div class="table-wrap">
+        <table class="dep-table">
+          <thead><tr><th style="width:44px;"></th><th>Hóa đơn</th><th>Kỳ</th><th>Trạng thái</th><th style="text-align:right;">Còn nợ</th></tr></thead>
+          <tbody>
+            {% for inv in preview.open_invoices %}
+            <tr>
+              <td><input type="checkbox" name="invoices" value="{{ inv.pk }}" data-balance="{{ inv.balance|floatformat:0 }}" {% if inv.is_selected %}checked{% endif %} aria-label="Cấn trừ hóa đơn {{ inv.code }}"></td>
+              <td><a href="{% url 'invoice-detail' inv.pk %}" target="_blank" rel="noopener">{{ inv.code }}</a></td>
+              <td>{{ inv.period|date:"m/Y" }}</td>
+              <td><span class="badge">{{ inv.get_status_display }}</span></td>
+              <td style="text-align:right;"><strong>{{ inv.balance|vnd }} đ</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="dep-empty"><i data-lucide="badge-check"></i>Khách không còn nợ hóa đơn nào.</p>
+      {% endif %}
+      {% if preview.draft_invoices %}
+      <p class="dep-warn"><i data-lucide="triangle-alert"></i>Còn hóa đơn nháp chưa phát hành:
+        {% for inv in preview.draft_invoices %}<a href="{% url 'invoice-detail' inv.pk %}">{{ inv.code }}</a> ({{ inv.total_amount|vnd }} đ){% if not forloop.last %}, {% endif %}{% endfor %}.
+        Phát hành trước nếu muốn cấn trừ vào cọc.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h3 class="dep-step"><span>2</span>Khấu trừ khác</h3>
+      <p class="muted dep-help">Hư hỏng tài sản, vệ sinh phòng, mất chìa khóa... Bấm gợi ý để thêm nhanh rồi nhập số tiền.</p>
+      <div class="dep-chips">
+        {% for kind, label in quick_deductions %}<button type="button" class="dep-chip" data-kind="{{ kind }}" data-label="{{ label }}">+ {{ label }}</button>{% endfor %}
+      </div>
+      <div class="dep-rows" id="dep-rows">
+        {% for row in deduction_rows %}
+        <div class="dep-row">
+          <select name="deduction_kind" aria-label="Loại khấu trừ">{% for code, label in deduction_kinds %}<option value="{{ code }}" {% if row.kind == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <input name="deduction_description" value="{{ row.description }}" placeholder="Nội dung khấu trừ" aria-label="Nội dung">
+          <input name="deduction_amount" value="{{ row.amount }}" inputmode="numeric" placeholder="Số tiền (đ)" aria-label="Số tiền">
+          <button type="button" class="dep-row-x" aria-label="Xóa dòng">✕</button>
+        </div>
+        {% endfor %}
+      </div>
+      <button type="button" class="btn compact" id="dep-add"><i data-lucide="plus"></i>Thêm khoản khấu trừ</button>
+      <template id="dep-row-tpl">
+        <div class="dep-row">
+          <select name="deduction_kind" aria-label="Loại khấu trừ">{% for code, label in deduction_kinds %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+          <input name="deduction_description" placeholder="Nội dung khấu trừ" aria-label="Nội dung">
+          <input name="deduction_amount" inputmode="numeric" placeholder="Số tiền (đ)" aria-label="Số tiền">
+          <button type="button" class="dep-row-x" aria-label="Xóa dòng">✕</button>
+        </div>
+      </template>
+    </section>
+
+    <section class="panel">
+      <h3 class="dep-step"><span>3</span>Hình thức quyết toán</h3>
+      <div class="dep-modes">
+        {% for radio in form.mode %}
+        <label class="dep-mode{% if radio.data.value == 'forfeit' %} is-forfeit{% endif %}">{{ radio.tag }}<span><b>{% if radio.data.value == 'refund' %}Hoàn cọc{% else %}Không hoàn cọc{% endif %}</b><small>{% if radio.data.value == 'refund' %}Trả lại phần cọc còn lại cho khách{% else %}Khách vi phạm hợp đồng (bỏ cọc, tự ý trả phòng trước hạn...){% endif %}</small></span></label>
+        {% endfor %}
+      </div>
+      <div class="dep-fields">
+        <label>Ngày quyết toán *{{ form.settled_date }}{% for e in form.settled_date.errors %}<small class="error">{{ e }}</small>{% endfor %}</label>
+        <label data-refund-field>Phương thức hoàn cọc{{ form.refund_method }}</label>
+        <label data-refund-field>Mã giao dịch hoàn cọc{{ form.refund_reference }}</label>
+        <label class="wide">Ghi chú{{ form.notes }}</label>
+      </div>
+    </section>
+  </div>
+
+  <aside class="dep-side">
+    <div class="panel dep-summary">
+      <h3>Tóm tắt quyết toán</h3>
+      <dl>
+        <div><dt>Tiền cọc đang giữ</dt><dd data-sum="held">{{ preview.held|vnd }} đ</dd></div>
+        <div><dt>Cấn trừ công nợ</dt><dd class="neg" data-sum="debt">0 đ</dd></div>
+        <div><dt>Khấu trừ khác</dt><dd class="neg" data-sum="other">0 đ</dd></div>
+        <div data-sum-row="penalty" hidden><dt>Không hoàn (vi phạm)</dt><dd class="neg" data-sum="penalty">0 đ</dd></div>
+        <div class="dep-refund"><dt>Hoàn trả cho khách</dt><dd data-sum="refund">{{ preview.held|vnd }} đ</dd></div>
+        <div class="dep-short" data-sum-row="short" hidden><dt>Khách cần trả thêm</dt><dd data-sum="short">0 đ</dd></div>
+      </dl>
+      <p class="dep-note" data-sum-row="uncovered" hidden>Công nợ <b data-sum="uncovered"></b> vượt quá tiền cọc nên chưa cấn trừ được, vẫn còn trên hóa đơn.</p>
+      <button class="btn primary full" type="submit"><i data-lucide="check-check"></i>Xác nhận quyết toán</button>
+      <p class="muted dep-help" style="margin:10px 0 0;">Sau khi quyết toán sẽ có biên bản để in, xuất PDF hoặc gửi ảnh cho khách. Có thể hủy quyết toán nếu nhập sai.</p>
+    </div>
+  </aside>
+</form>
+</div>
+<script src="{% static 'js/deposit-settle.js' %}?v=dep-a"></script>
+{% endblock %}

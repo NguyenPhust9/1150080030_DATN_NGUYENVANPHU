@@ -192,6 +192,27 @@
     totals();
   }
 
+  // Chỉ cập nhật tiêu thụ / thành tiền của dòng đang gõ, không vẽ lại ô nhập (giữ nguyên con trỏ).
+  function refreshRow(input, l) {
+    const tr = input.closest("tr");
+    const i = +input.dataset.i;
+    const cells = tr.children;
+    if (l.kind === "meter") {
+      const usage = l.end === null || l.end === "" ? null : num(l.end) - num(l.start);
+      const bad = usage !== null && usage < 0;
+      const endCell = cells[2];
+      let warn = endCell.querySelector(".invoice-warn");
+      if (bad && !warn) endCell.insertAdjacentHTML("beforeend", '<small class="invoice-warn">Phải ≥ chỉ số đầu</small>');
+      if (!bad && warn) warn.remove();
+      cells[3].innerHTML = `<strong class="${bad ? "invoice-warn" : ""}">${usage === null ? "—" : usage.toLocaleString("vi-VN")}</strong> <small>${esc(l.unit_label)}</small>`;
+      cells[5].innerHTML = amountCell(l, i);
+    } else {
+      cells[3].innerHTML = amountCell(l, i);
+    }
+    if (window.lucide) window.lucide.createIcons();
+    totals();
+  }
+
   function totals() {
     let elec = 0, water = 0;
     const summary = [];
@@ -227,11 +248,7 @@
       const l = lines[+t.dataset.i];
       if (t.dataset.f === "amount") { l.manual = true; l.amount = t.value; totals(); t.classList.add("is-manual"); return; }
       l[t.dataset.f] = t.value;
-      if (t.dataset.f === "end" || t.dataset.f === "start" || t.dataset.f === "quantity") {
-        const pos = t.selectionStart; render();
-        const again = form.querySelector(`[data-i="${t.dataset.i}"][data-f="${t.dataset.f}"]`);
-        if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (err) { /* number input */ } }
-      }
+      if (t.dataset.f === "end" || t.dataset.f === "start" || t.dataset.f === "quantity") refreshRow(t, l);
       return;
     }
     if (t === dueEl) dueTouched = true;
@@ -254,7 +271,8 @@
     const myId = ++requestId;
     if (!contractEl.value) { lines = []; $("info-room").value = ""; $("info-tenant").value = ""; render(); return; }
     $("info-room").value = "Đang tải..."; $("info-tenant").value = "Đang tải...";
-    const params = new URLSearchParams({ contract: contractEl.value, period: (periodEl.value || "") + (periodEl.value.length === 7 ? "-01" : "") });
+    const pm = /^(\d{1,2})\/(\d{4})$/.exec(periodEl.value.trim());
+    const params = new URLSearchParams({ contract: contractEl.value, period: pm ? `${pm[2]}-${pm[1].padStart(2, "0")}-01` : "" });
     let data;
     try {
       const res = await fetch(`${form.dataset.dataUrl}?${params}`, { headers: { Accept: "application/json" } });
@@ -271,7 +289,7 @@
     const rentNote = $("rent-note");
     rentNote.hidden = !data.rent_note;
     rentNote.textContent = data.rent_note ? `Tính theo số ngày ở: ${data.rent_note} (giá tháng ${Math.round(data.contract.monthly_rent).toLocaleString("vi-VN")} đ)` : "";
-    if (!dueTouched) dueEl.value = data.due_date;
+    if (!dueTouched && data.due_date) dueEl.value = data.due_date.split("-").reverse().join("/");
     const warn = $("existing-invoice");
     const warnings = [];
     if (data.existing_invoice) warnings.push(`Hợp đồng này đã có hóa đơn ${data.existing_invoice} cho kỳ đã chọn.`);

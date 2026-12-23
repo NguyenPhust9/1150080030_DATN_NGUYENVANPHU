@@ -27,7 +27,7 @@ def presence_for_users(user_ids):
         elif minutes < 1440:
             label = f"Hoạt động {minutes // 60} giờ trước"
         else:
-            label = "Hoạt động " + timezone.localtime(seen).strftime("%H:%M %d/%m")
+            label = "Hoạt động " + timezone.localtime(seen).strftime("%H:%M %d/%m/%Y")
         result[str(row["user_id"])] = {"online": online, "label": label, "last_seen": seen.isoformat()}
     return result
 

@@ -240,12 +240,68 @@ class Contract(UUIDTimeStampedModel):
     terms = models.TextField("điều khoản hợp đồng", blank=True)
     notes = models.TextField("ghi chú", blank=True)
 
+    class DepositStatus(models.TextChoices):
+        PENDING = "pending", "Chưa thu cọc"
+        HELD = "held", "Đang giữ cọc"
+        REFUNDED = "refunded", "Đã hoàn đủ"
+        PARTIAL = "partial", "Hoàn một phần"
+        DEDUCTED = "deducted", "Đã cấn trừ hết"
+        FORFEITED = "forfeited", "Không hoàn cọc"
+
+    class DepositMethod(models.TextChoices):
+        CASH = "cash", "Tiền mặt"
+        TRANSFER = "transfer", "Chuyển khoản"
+        EWALLET = "ewallet", "Ví điện tử"
+        OTHER = "other", "Khác"
+
+    # Tiền cọc: thu khi ký hợp đồng, quyết toán (hoàn / khấu trừ / không hoàn) khi kết thúc.
+    deposit_status = models.CharField(
+        "trạng thái tiền cọc", max_length=20, choices=DepositStatus.choices, default=DepositStatus.PENDING,
+        db_default=DepositStatus.PENDING, db_index=True,
+    )
+    deposit_received_amount = models.DecimalField("tiền cọc đã thu", max_digits=14, decimal_places=2, default=0, db_default=0)
+    deposit_received_date = models.DateField("ngày thu cọc", null=True, blank=True)
+    deposit_received_method = models.CharField("phương thức thu cọc", max_length=20, choices=DepositMethod.choices, blank=True, db_default="")
+    deposit_received_reference = models.CharField("mã giao dịch thu cọc", max_length=100, blank=True, db_default="")
+    deposit_received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="người thu cọc"
+    )
+    deposit_settled_date = models.DateField("ngày quyết toán cọc", null=True, blank=True)
+    deposit_refund_amount = models.DecimalField("tiền cọc hoàn trả", max_digits=14, decimal_places=2, default=0, db_default=0)
+    deposit_refund_method = models.CharField("phương thức hoàn cọc", max_length=20, choices=DepositMethod.choices, blank=True, db_default="")
+    deposit_refund_reference = models.CharField("mã giao dịch hoàn cọc", max_length=100, blank=True, db_default="")
+    deposit_notes = models.TextField("ghi chú tiền cọc", blank=True, db_default="")
+    deposit_settled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="người quyết toán cọc"
+    )
+
+    SETTLED_DEPOSIT_STATUSES = ("refunded", "partial", "deducted", "forfeited")
+    DEPOSIT_SETTLEABLE_STATUSES = ("terminated", "expired", "cancelled")
+
+    @property
+    def deposit_is_settled(self):
+        return self.deposit_status in self.SETTLED_DEPOSIT_STATUSES
+
+    @property
+    def deposit_awaiting_settlement(self):
+        """Đang giữ cọc nhưng hợp đồng đã kết thúc: cần quyết toán."""
+        return self.deposit_status == self.DepositStatus.HELD and self.status in self.DEPOSIT_SETTLEABLE_STATUSES
+
+    @property
+    def deposit_shortfall(self):
+        """Số cọc còn thiếu so với thỏa thuận (khi đã thu nhưng thu ít hơn)."""
+        if self.deposit_status == self.DepositStatus.PENDING:
+            return Decimal("0")
+        return max(self.deposit_amount - self.deposit_received_amount, Decimal("0"))
+
     class Meta:
         ordering = ("-start_date",)
         constraints = [
             models.CheckConstraint(condition=Q(end_date__gte=models.F("start_date")), name="contract_dates_valid"),
             models.CheckConstraint(condition=Q(monthly_rent__gte=0), name="contract_rent_non_negative"),
             models.CheckConstraint(condition=Q(deposit_amount__gte=0), name="contract_deposit_non_negative"),
+            models.CheckConstraint(condition=Q(deposit_received_amount__gte=0), name="contract_deposit_received_non_negative"),
+            models.CheckConstraint(condition=Q(deposit_refund_amount__gte=0), name="contract_deposit_refund_non_negative"),
             models.CheckConstraint(condition=Q(billing_day__gte=1, billing_day__lte=28), name="billing_day_valid"),
             models.CheckConstraint(condition=Q(due_day__gte=1, due_day__lte=28), name="due_day_valid"),
         ]
@@ -500,7 +556,9 @@ class Payment(UUIDTimeStampedModel):
     class Method(models.TextChoices):
         CASH = "cash", "Tiền mặt"
         TRANSFER = "transfer", "Chuyển khoản"
+        EWALLET = "ewallet", "Ví điện tử"
         OTHER = "other", "Khác"
+        DEPOSIT = "deposit", "Cấn trừ tiền cọc"
 
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="payments", verbose_name="hóa đơn")
     amount = models.DecimalField("số tiền", max_digits=14, decimal_places=2)
@@ -519,6 +577,42 @@ class Payment(UUIDTimeStampedModel):
 
     def __str__(self):
         return f"{self.invoice.code} - {self.amount}"
+
+
+# Phương thức người dùng tự chọn khi ghi nhận thanh toán ("Cấn trừ tiền cọc" chỉ do quyết toán cọc tạo ra).
+MANUAL_PAYMENT_METHODS = [choice for choice in Payment.Method.choices if choice[0] != Payment.Method.DEPOSIT]
+
+
+class DepositDeduction(UUIDTimeStampedModel):
+    """Một khoản trừ vào tiền cọc khi quyết toán: công nợ hóa đơn, hư hỏng, vệ sinh, phạt..."""
+
+    class Kind(models.TextChoices):
+        DEBT = "debt", "Cấn trừ công nợ hóa đơn"
+        DAMAGE = "damage", "Hư hỏng / mất tài sản"
+        CLEANING = "cleaning", "Vệ sinh phòng"
+        UTILITY = "utility", "Điện nước / dịch vụ phát sinh"
+        PENALTY = "penalty", "Phạt vi phạm hợp đồng"
+        OTHER = "other", "Khác"
+
+    contract = models.ForeignKey(Contract, on_delete=models.CASCADE, related_name="deposit_deductions", verbose_name="hợp đồng")
+    kind = models.CharField("loại khấu trừ", max_length=20, choices=Kind.choices, default=Kind.OTHER)
+    description = models.CharField("nội dung", max_length=255)
+    amount = models.DecimalField("số tiền", max_digits=14, decimal_places=2)
+    invoice = models.ForeignKey(
+        Invoice, on_delete=models.SET_NULL, null=True, blank=True, related_name="deposit_deductions", verbose_name="hóa đơn"
+    )
+    payment = models.OneToOneField(
+        Payment, on_delete=models.SET_NULL, null=True, blank=True, related_name="deposit_deduction", verbose_name="giao dịch cấn trừ"
+    )
+
+    class Meta:
+        ordering = ("created_at",)
+        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="deposit_deduction_amount_positive")]
+        verbose_name = "khấu trừ tiền cọc"
+        verbose_name_plural = "khấu trừ tiền cọc"
+
+    def __str__(self):
+        return f"{self.contract.code} - {self.description}"
 
 
 class Incident(UUIDTimeStampedModel):

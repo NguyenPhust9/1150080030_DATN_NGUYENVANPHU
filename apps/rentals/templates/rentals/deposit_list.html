@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load static %}
+{% block page_title %}Tiền cọc{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/financial-lists.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/deposits.css' %}?v=dep-a">{% endblock %}
+{% block content %}
+<div class="financial-heading">
+  <p>Theo dõi tiền cọc của từng hợp đồng: đã thu, đang giữ, quyết toán khi khách trả phòng.</p>
+</div>
+<dl class="financial-metrics" aria-label="Chỉ số tiền cọc">
+  <div class="financial-metric financial-metric--blue">
+    <dt>Đang giữ<span class="financial-metric-icon" aria-hidden="true"><i data-lucide="piggy-bank"></i></span></dt>
+    <dd class="financial-metric-money">{{ totals.held_amount|vnd }} <span>đ</span><small>{{ totals.held_count }} hợp đồng đang giữ cọc</small></dd>
+  </div>
+  <div class="financial-metric financial-metric--amber">
+    <dt>Chờ quyết toán<span class="financial-metric-icon" aria-hidden="true"><i data-lucide="calculator"></i></span></dt>
+    <dd>{{ totals.awaiting_count }}<small>Hợp đồng đã kết thúc, cọc <b>{{ totals.awaiting_amount|vnd }} đ</b></small></dd>
+  </div>
+  <div class="financial-metric financial-metric--red">
+    <dt>Chưa thu cọc<span class="financial-metric-icon" aria-hidden="true"><i data-lucide="hand-coins"></i></span></dt>
+    <dd>{{ totals.pending_count }}<small>Theo hợp đồng <b>{{ totals.pending_amount|vnd }} đ</b></small></dd>
+  </div>
+  <div class="financial-metric financial-metric--green">
+    <dt>Đã hoàn trả<span class="financial-metric-icon" aria-hidden="true"><i data-lucide="badge-check"></i></span></dt>
+    <dd class="financial-metric-money">{{ totals.refunded_amount|vnd }} <span>đ</span><small>{{ totals.settled_count }} đã quyết toán · giữ lại/khấu trừ <b>{{ totals.kept_amount|vnd }} đ</b></small></dd>
+  </div>
+</dl>
+<section class="panel">
+  <div class="list-summary"><span>Tiền cọc theo hợp đồng</span><span>Tổng số: <strong>{{ paginator.count }}</strong></span></div>
+  <form method="get" class="financial-filters" aria-label="Lọc tiền cọc">
+    <label class="financial-filter-field financial-filter-search">Tìm kiếm
+      <input name="q" value="{{ q }}" placeholder="Mã hợp đồng, phòng, khách thuê...">
+    </label>
+    <label class="financial-filter-field">Tòa nhà<select name="building">
+      <option value="">Tất cả tòa nhà</option>
+      {% for building in buildings %}<option value="{{ building.id }}" {% if selected_building == building.id|stringformat:'s' %}selected{% endif %}>{{ building.name }}</option>{% endfor %}
+    </select></label>
+    <label class="financial-filter-field">Trạng thái cọc<select name="status">
+      <option value="">Tất cả</option>
+      {% for code, label in status_choices %}<option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <div class="financial-filter-actions">
+      <button class="btn" type="submit"><i data-lucide="list-filter" aria-hidden="true"></i>Lọc</button>
+      {% if q or selected_building or status %}<a class="btn" href="{% url 'deposits' %}">Xóa lọc</a>{% endif %}
+    </div>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="row-number">STT</th>
+          <th>Hợp đồng / Phòng</th>
+          <th>Hợp đồng</th>
+          <th>Tiền cọc</th>
+          <th>Ngày thu</th>
+          <th>Quyết toán</th>
+          <th>Trạng thái cọc</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in objects %}
+        <tr>
+          <td class="row-number">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          <td>
+            <a href="{% url 'contract-detail' c.id %}#tien-coc" style="font-weight:600;color:var(--primary);text-decoration:none;">{{ c.code }}</a>
+            <small class="muted" style="display:block;">{{ c.room }} · {{ c.representative.full_name }}</small>
+          </td>
+          <td><span class="badge">{{ c.get_status_display }}</span>{% if c.move_out_date %}<small class="muted" style="display:block;">Trả phòng {{ c.move_out_date|date:"d/m/Y" }}</small>{% endif %}</td>
+          <td class="dep-list-money">
+            {% if c.deposit_status == 'pending' %}{{ c.deposit_amount|vnd }} đ<small>theo hợp đồng</small>
+            {% else %}<strong>{{ c.deposit_received_amount|vnd }} đ</strong><small>{% if c.deposit_received_amount != c.deposit_amount %}HĐ: {{ c.deposit_amount|vnd }} đ{% else %}{{ c.get_deposit_received_method_display|default:"đã thu" }}{% endif %}</small>{% endif %}
+          </td>
+          <td>{{ c.deposit_received_date|date:"d/m/Y"|default:"—" }}</td>
+          <td class="dep-list-money">
+            {% if c.deposit_is_settled %}Hoàn <strong>{{ c.deposit_refund_amount|vnd }} đ</strong><small>{{ c.deposit_settled_date|date:"d/m/Y" }}</small>{% else %}—{% endif %}
+          </td>
+          <td>{% if c.can_settle %}<span class="dep-badge awaiting">Chờ quyết toán</span>{% else %}<span class="dep-badge {{ c.deposit_status }}">{{ c.get_deposit_status_display }}</span>{% endif %}</td>
+          <td>
+            <div class="dep-list-actions">
+              {% if c.can_settle %}<a class="btn primary compact" href="{% url 'deposit-settle' c.id %}">Quyết toán</a>
+              {% elif c.deposit_is_settled %}<a class="btn compact" href="{% url 'deposit-document' c.id %}">Biên bản</a>
+              {% elif c.deposit_status == 'pending' and c.status != 'cancelled' %}<a class="btn compact" href="{% url 'contract-detail' c.id %}#tien-coc">Thu cọc</a>
+              {% else %}<a class="btn compact" href="{% url 'contract-detail' c.id %}#tien-coc">Chi tiết</a>{% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8">Không có hợp đồng nào phù hợp.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if page_obj.has_other_pages %}
+<nav class="pagination" aria-label="Phân trang tiền cọc">
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&status={{ status }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
+  {% for page_number in paginator.page_range %}{% if page_number == page_obj.number %}<span class="current">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&status={{ status }}">{{ page_number }}</a>{% endif %}{% endfor %}
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&status={{ status }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

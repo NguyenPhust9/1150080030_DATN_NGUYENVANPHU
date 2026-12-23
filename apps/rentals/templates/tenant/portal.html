@@ -3,6 +3,8 @@
 {% block page_title %}Xin chào, {{ tenant.full_name }}{% endblock %}
 {% block page_subtitle %}Cổng thông tin dành cho khách thuê: theo dõi phòng, hợp đồng, hóa đơn và yêu cầu hỗ trợ{% endblock %}
 
+{% block extra_head %}{% load static %}<link rel="stylesheet" href="{% static 'css/deposits.css' %}?v=dep-a">{% endblock %}
+
 {% block content %}
 <section class="stats-grid tenant-stats-grid">
   <article class="stat">
@@ -46,8 +48,12 @@
       <strong style="color:#c2410c;font-size:17px;">{{ active_contract.monthly_rent|vnd }} đ/tháng</strong>
     </div>
     <div>
-      <span>Tiền cọc giữ chỗ</span>
-      <strong>{{ active_contract.deposit_amount|vnd }} đ</strong>
+      <span>Tiền cọc</span>
+      {% if active_contract.deposit_status == 'pending' %}
+      <strong>{{ active_contract.deposit_amount|vnd }} đ <span class="dep-badge pending">Chưa ghi nhận thu</span></strong>
+      {% else %}
+      <strong>{{ active_contract.deposit_received_amount|vnd }} đ <span class="dep-badge held">Chủ nhà đang giữ</span></strong>
+      {% endif %}
     </div>
     <div>
       <span>Địa chỉ tòa nhà</span>
@@ -58,6 +64,24 @@
       <strong>Tầng {{ active_contract.room.floor }}{% if active_contract.room.area %} · {{ active_contract.room.area }} m²{% endif %}</strong>
     </div>
   </div>
+</section>
+{% endif %}
+
+{% if deposit_preview or settled_deposits %}
+<section class="panel" style="margin-bottom:20px;">
+  <div class="panel-heading"><h2>Tiền cọc của tôi</h2><a class="panel-more-link" href="{% url 'tenant-contracts' %}">Xem hợp đồng</a></div>
+  {% if deposit_preview %}
+  <div class="dep-card-grid">
+    <div><span>Chủ nhà đang giữ</span><strong>{{ deposit_preview.held|vnd }} đ</strong></div>
+    <div><span>Ngày đóng cọc</span><strong>{{ active_contract.deposit_received_date|date:"d/m/Y" }}</strong></div>
+    <div class="is-cut"><span>Công nợ hiện tại</span><strong>{{ deposit_preview.debt|vnd }} đ</strong></div>
+    <div class="is-refund"><span>Dự kiến hoàn khi trả phòng</span><strong>{{ deposit_preview.expected_refund|vnd }} đ</strong></div>
+  </div>
+  <p class="muted" style="margin:0 0 12px;font-size:13.5px;">Số dự kiến = tiền cọc − hóa đơn chưa thanh toán. Khi trả phòng, chủ nhà kiểm tra phòng và có thể khấu trừ chi phí hư hỏng, vệ sinh (nếu có).</p>
+  {% endif %}
+  {% for c in settled_deposits %}
+  <div class="dep-callout info" style="align-items:center;"><i data-lucide="file-check-2"></i><span style="flex:1;">Hợp đồng <b>{{ c.code }}</b> (phòng {{ c.room.number }}): quyết toán ngày {{ c.deposit_settled_date|date:"d/m/Y" }}, hoàn <b>{{ c.deposit_refund_amount|vnd }} đ</b> · <span class="dep-badge {{ c.deposit_status }}">{{ c.get_deposit_status_display }}</span></span><a class="btn compact" href="{% url 'deposit-document' c.id %}">Xem biên bản</a></div>
+  {% endfor %}
 </section>
 {% endif %}
 
