@@ -1,0 +1,1 @@
+<span class="inc-cat"><i data-lucide="{% if incident.category == 'electric_water' %}plug-zap{% elif incident.category == 'furniture' %}sofa{% elif incident.category == 'hygiene' %}sparkles{% elif incident.category == 'security' %}shield-alert{% else %}circle-help{% endif %}"></i>{{ incident.get_category_display }}</span>

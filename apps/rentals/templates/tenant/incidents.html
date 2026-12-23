@@ -1,1 +1,33 @@
-{% extends "base.html" %}{% block page_title %}Yêu cầu hỗ trợ{% endblock %}{% block content %}<div class="page-actions"><span></span><a class="btn primary" href="{% url 'tenant-incident-create' %}">Gửi yêu cầu mới</a></div><section class="panel"><table><thead><tr><th>Ngày gửi</th><th>Phòng</th><th>Nội dung</th><th>Ưu tiên</th><th>Trạng thái</th><th>Người xử lý</th></tr></thead><tbody>{% for x in objects %}<tr><td>{{ x.created_at|date:"d/m/Y H:i" }}</td><td>{{ x.room.number }}</td><td><strong>{{ x.title }}</strong><br><span class="muted">{{ x.description|truncatechars:80 }}</span></td><td>{{ x.get_priority_display }}</td><td><span class="badge">{{ x.get_status_display }}</span></td><td>{{ x.assigned_to|default:"Chưa phân công" }}</td></tr>{% empty %}<tr><td colspan="6">Bạn chưa gửi yêu cầu nào.</td></tr>{% endfor %}</tbody></table></section>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/incidents.css' %}?v=inc-c">{% endblock %}
+{% block page_title %}Yêu cầu hỗ trợ{% endblock %}
+{% block content %}
+<div class="page-actions"><span></span><a class="btn primary" href="{% url 'tenant-incident-create' %}">Gửi yêu cầu mới</a></div>
+<section class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Ngày gửi</th><th>Phòng</th><th>Loại</th><th>Nội dung</th><th>Ưu tiên</th><th>Trạng thái</th><th>Người xử lý</th></tr></thead>
+      <tbody>
+        {% for x in objects %}
+        <tr>
+          <td>{{ x.created_at|date:"d/m/Y H:i" }}</td>
+          <td>{{ x.room.number }}</td>
+          <td>{% include "includes/incident_category.html" with incident=x %}</td>
+          <td>
+            <strong>{{ x.title }}</strong><br><span class="muted">{{ x.description|truncatechars:80 }}</span>
+            {% if x.media.all %}<div class="inc-thumbs">{% for m in x.media.all %}<a class="{{ m.media_type }}" href="{{ m.url }}" target="_blank" rel="noopener" title="Xem {% if m.media_type == 'video' %}video{% else %}ảnh{% endif %}">{% if m.media_type == 'video' %}<video src="{{ m.url }}#t=0.5" muted preload="metadata"></video>{% else %}<img src="{{ m.url }}" alt="Ảnh sự cố" loading="lazy">{% endif %}</a>{% endfor %}</div>{% endif %}
+            {% if x.resolution_notes %}<div class="muted" style="margin-top:6px;"><strong>Phản hồi:</strong> {{ x.resolution_notes|truncatechars:120 }}</div>{% endif %}
+          </td>
+          <td>{{ x.get_priority_display }}</td>
+          <td><span class="badge">{{ x.get_status_display }}</span></td>
+          <td>{{ x.assigned_to|default:"Chưa phân công" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7">Bạn chưa gửi yêu cầu nào.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

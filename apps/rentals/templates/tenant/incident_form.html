@@ -1,1 +1,76 @@
-{% extends "base.html" %}{% block page_title %}Gửi yêu cầu hỗ trợ{% endblock %}{% block content %}<section class="panel form-panel"><h1>Báo sự cố trong phòng</h1><p class="muted">Mô tả rõ tình trạng để bộ phận quản lý xử lý nhanh hơn.</p><form method="post">{% csrf_token %}{{ form.as_p }}<div class="actions"><button class="btn primary" type="submit">Gửi yêu cầu</button><a class="btn" href="{% url 'tenant-incidents' %}">Hủy</a></div></form></section>{% endblock %}
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/incidents.css' %}?v=inc-c">{% endblock %}
+{% block page_title %}Gửi yêu cầu hỗ trợ{% endblock %}
+{% block content %}
+<section class="panel inc-form-panel">
+  <h1>Báo sự cố trong phòng</h1>
+  <p class="muted">Mô tả rõ tình trạng và đính kèm ảnh/video để bộ phận quản lý xử lý nhanh hơn.</p>
+  <form id="incident-form" method="post" novalidate
+        data-upload-signature-url="{% url 'cloudinary-upload-signature' %}"
+        data-max-files="{{ max_files }}" data-max-image-mb="{{ max_image_mb }}" data-max-video-mb="{{ max_video_mb }}">
+    {% csrf_token %}
+    <input id="incident-media-payload" type="hidden" name="media_payload" value="[]">
+    {% if form.non_field_errors %}<div class="inc-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+    <div class="inc-row">
+      <label for="{{ form.room.id_for_label }}">Phòng <em>*</em></label>
+      <div>{{ form.room }}{{ form.room.errors }}</div>
+    </div>
+
+    <div class="inc-row">
+      <span class="inc-label">Loại sự cố <em>*</em></span>
+      <div>
+        <div class="inc-categories" role="radiogroup" aria-label="Loại sự cố">
+          {% for value, label in form.fields.category.choices %}{% if value %}
+          <label class="inc-category">
+            <input type="radio" name="{{ form.category.html_name }}" value="{{ value }}" {% if form.category.value == value %}checked{% endif %} required>
+            <i data-lucide="{% if value == 'electric_water' %}plug-zap{% elif value == 'furniture' %}sofa{% elif value == 'hygiene' %}sparkles{% elif value == 'security' %}shield-alert{% else %}circle-help{% endif %}"></i>
+            <span>{{ label }}</span>
+          </label>
+          {% endif %}{% endfor %}
+        </div>
+        {{ form.category.errors }}
+      </div>
+    </div>
+
+    <div class="inc-row">
+      <label for="{{ form.title.id_for_label }}">Tiêu đề <em>*</em></label>
+      <div>{{ form.title }}{{ form.title.errors }}</div>
+    </div>
+
+    <div class="inc-row">
+      <label for="{{ form.description.id_for_label }}">Mô tả <em>*</em></label>
+      <div>{{ form.description }}{{ form.description.errors }}</div>
+    </div>
+
+    <div class="inc-row">
+      <label for="{{ form.priority.id_for_label }}">Mức ưu tiên</label>
+      <div>{{ form.priority }}{{ form.priority.errors }}</div>
+    </div>
+
+    <div class="inc-row">
+      <span class="inc-label">Ảnh / video</span>
+      <div>
+        <div class="inc-drop" id="incident-drop" tabindex="0" role="button" aria-label="Chọn ảnh hoặc video đính kèm">
+          <i data-lucide="image-plus"></i>
+          <strong>Bấm để chọn hoặc kéo thả ảnh/video vào đây</strong>
+          <span>Tối đa {{ max_files }} tệp · ảnh JPG/PNG/WEBP ≤ {{ max_image_mb }} MB · video MP4/WEBM/MOV ≤ {{ max_video_mb }} MB</span>
+          <input id="incident-files" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple hidden>
+        </div>
+        <div id="incident-previews" class="inc-previews"></div>
+        <div id="incident-status" class="inc-status" role="status" aria-live="polite" hidden>
+          <span id="incident-status-text"></span>
+          <progress id="incident-progress" max="100" value="0" hidden></progress>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions inc-actions">
+      <button id="incident-submit" class="btn primary" type="submit"><i data-lucide="send"></i>Gửi yêu cầu</button>
+      <a class="btn" href="{% url 'tenant-incidents' %}">Hủy</a>
+    </div>
+  </form>
+</section>
+<script src="{% static 'js/incident-form.js' %}?v=inc-c" defer></script>
+{% endblock %}

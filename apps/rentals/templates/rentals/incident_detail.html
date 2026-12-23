@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/incidents.css' %}?v=inc-c">{% endblock %}
 {% block page_title %}Chi tiết sự cố: {{ incident.title }}{% endblock %}
 {% block content %}
 <div class="page-actions">
@@ -13,6 +15,7 @@
     </div>
     <div class="detail-grid">
       <div><span>Tiêu đề</span><strong>{{ incident.title }}</strong></div>
+      <div><span>Loại sự cố</span><strong>{% include "includes/incident_category.html" %}</strong></div>
       <div><span>Phòng / Tòa nhà</span><strong>{{ incident.room }}</strong></div>
       <div><span>Người báo cáo</span><strong><a href="{% url 'tenant-detail' incident.reported_by.id %}" style="color:var(--primary);text-decoration:none;">{{ incident.reported_by.full_name }}</a> ({{ incident.reported_by.phone }})</strong></div>
       <div><span>Mức độ ưu tiên</span><strong>{{ incident.get_priority_display }}</strong></div>
@@ -25,6 +28,13 @@
       <span class="muted">Mô tả chi tiết từ khách thuê:</span>
       <p style="margin:6px 0 0;white-space:pre-line;">{{ incident.description }}</p>
     </div>
+    {% with media=incident.media.all %}{% if media %}
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0;">
+    <div>
+      <span class="muted">Ảnh / video đính kèm ({{ media|length }}):</span>
+      <div class="inc-gallery">{% for m in media %}{% if m.media_type == 'video' %}<video src="{{ m.url }}" controls preload="metadata"></video>{% else %}<a href="{{ m.url }}" target="_blank" rel="noopener"><img src="{{ m.url }}" alt="Ảnh sự cố {{ forloop.counter }}" loading="lazy"></a>{% endif %}{% endfor %}</div>
+    </div>
+    {% endif %}{% endwith %}
     {% if incident.resolution_notes %}
     <hr style="border:0;border-top:1px solid var(--line);margin:16px 0;">
     <div>

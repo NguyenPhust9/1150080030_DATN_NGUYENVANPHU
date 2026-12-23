@@ -628,8 +628,18 @@ class Incident(UUIDTimeStampedModel):
         RESOLVED = "resolved", "Đã xử lý"
         CLOSED = "closed", "Đã đóng"
 
+    class Category(models.TextChoices):
+        ELECTRIC_WATER = "electric_water", "Điện nước"
+        FURNITURE = "furniture", "Nội thất"
+        HYGIENE = "hygiene", "Vệ sinh"
+        SECURITY = "security", "An ninh"
+        OTHER = "other", "Khác"
+
     room = models.ForeignKey(Room, on_delete=models.PROTECT, related_name="incidents", verbose_name="phòng")
     reported_by = models.ForeignKey(Tenant, on_delete=models.PROTECT, related_name="reported_incidents", verbose_name="người báo")
+    category = models.CharField(
+        "loại sự cố", max_length=20, choices=Category.choices, default=Category.OTHER, db_default=Category.OTHER, db_index=True
+    )
     title = models.CharField("tiêu đề", max_length=200)
     description = models.TextField("mô tả")
     priority = models.CharField("mức ưu tiên", max_length=20, choices=Priority.choices, default=Priority.MEDIUM)
@@ -645,6 +655,22 @@ class Incident(UUIDTimeStampedModel):
 
     def __str__(self):
         return self.title
+
+
+class IncidentMedia(UUIDTimeStampedModel):
+    MediaType = RoomMedia.MediaType
+
+    incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name="media", verbose_name="sự cố")
+    media_type = models.CharField("loại", max_length=10, choices=MediaType.choices)
+    url = models.URLField("đường dẫn Cloudinary", max_length=1000)
+    public_id = models.CharField("Cloudinary public ID", max_length=255)
+    format = models.CharField("định dạng", max_length=20, blank=True)
+    bytes = models.PositiveBigIntegerField("dung lượng", default=0)
+
+    class Meta:
+        ordering = ("created_at",)
+        verbose_name = "ảnh/video sự cố"
+        verbose_name_plural = "ảnh/video sự cố"
 
 
 class Notification(UUIDTimeStampedModel):

@@ -32,6 +32,7 @@ from .invoice_views import attach_actions, sheet_context, transfer_qr
 from .deposits import deposit_preview, deposit_totals, settlement_summary
 from .invoice_builder import contract_meter_prices, create_invoice_from_lines, invoice_form_data
 from .chat_presence import offline_presence, presence_for_users
+from .incident_media import INCIDENT_MAX_FILES, INCIDENT_MAX_IMAGE_MB, INCIDENT_MAX_VIDEO_MB, parse_incident_media
 from .chat_media import prepare_chat_images, upload_chat_images, remove_chat_uploads, chat_image_url, ChatUploadError
 from .list_metrics import building_filter_value, financial_period_filters, invoice_metrics, payment_metrics
 from .contract_listing import (
@@ -74,6 +75,7 @@ from .models import (
     Contract,
     Conversation,
     Incident,
+    IncidentMedia,
     Invoice,
     MeterReading,
     Notification,
@@ -634,10 +636,19 @@ def object_list(request, resource):
             queryset = queryset.filter(priority=priority)
         else:
             priority = ""
+        category = request.GET.get("category", "").strip()
+        if category in Incident.Category.values:
+            queryset = queryset.filter(category=category)
+        else:
+            category = ""
         if building_id:
             queryset = queryset.filter(room__building_id=building_id)
-        queryset = queryset.select_related("room__building", "reported_by", "assigned_to")
+        queryset = queryset.select_related("room__building", "reported_by", "assigned_to").annotate(
+            media_count=Count("media", distinct=True)
+        ).order_by("-created_at", "-id")
         context.update({
+            "category": category,
+            "category_choices": Incident.Category.choices,
             "status": status,
             "status_choices": Incident.Status.choices,
             "priority": priority,
@@ -846,7 +857,12 @@ def _contract_form_context(request, form, editing):
 @login_required
 @require_POST
 def cloudinary_upload_signature(request):
-    _require_operator(request.user)
+    scope = request.POST.get("scope", "rooms")
+    if scope == "incidents":
+        _tenant_profile(request.user)
+    else:
+        scope = "rooms"
+        _require_operator(request.user)
     cloudinary_url = os.getenv("CLOUDINARY_URL", "")
     parsed = urlparse(cloudinary_url)
     cloud_name = os.getenv("CLOUDINARY_CLOUD_NAME") or parsed.hostname
@@ -855,7 +871,7 @@ def cloudinary_upload_signature(request):
     if not cloud_name or not api_key or not api_secret:
         return JsonResponse({"error": "Cloudinary thiếu Cloud name, API Key hoặc API Secret."}, status=503)
     timestamp = int(time.time())
-    folder = "ql-phong-cho-thue/rooms"
+    folder = f"ql-phong-cho-thue/{scope}"
     signature = api_sign_request({"folder": folder, "timestamp": timestamp}, api_secret)
     return JsonResponse({
         "timestamp": timestamp,
@@ -1567,7 +1583,8 @@ def payment_void(request, payment_id):
 def incident_detail(request, incident_id):
     _require_operator(request.user)
     incident = get_object_or_404(
-        get_accessible_incidents(request.user).select_related("room__building", "reported_by", "assigned_to"),
+        get_accessible_incidents(request.user).select_related("room__building", "reported_by", "assigned_to")
+        .prefetch_related("media"),
         pk=incident_id,
     )
     form = IncidentManageForm(request.POST or None, instance=incident, user=request.user)
@@ -1756,18 +1773,33 @@ def tenant_invoice_detail(request, invoice_id):
 def tenant_report_incident(request):
     tenant = _tenant_profile(request.user)
     form = TenantIncidentForm(request.POST or None, tenant=tenant)
+    media_items = []
+    if request.method == "POST":
+        try:
+            media_items = parse_incident_media(request.POST.get("media_payload", "[]"))
+        except ValueError as exc:
+            form.add_error(None, str(exc))
     if form.is_valid():
-        incident = form.save(commit=False)
-        incident.reported_by = tenant
-        incident.save()
+        with transaction.atomic():
+            incident = form.save(commit=False)
+            incident.reported_by = tenant
+            incident.save()
+            IncidentMedia.objects.bulk_create([IncidentMedia(incident=incident, **item) for item in media_items])
+        messages.success(request, "Đã gửi yêu cầu hỗ trợ. Ban quản lý sẽ phản hồi sớm.")
         return redirect("tenant-incidents")
-    return render(request, "tenant/incident_form.html", {"tenant": tenant, "form": form})
+    return render(request, "tenant/incident_form.html", {
+        "tenant": tenant,
+        "form": form,
+        "max_files": INCIDENT_MAX_FILES,
+        "max_image_mb": INCIDENT_MAX_IMAGE_MB,
+        "max_video_mb": INCIDENT_MAX_VIDEO_MB,
+    })
 
 
 @login_required
 def tenant_incidents(request):
     tenant = _tenant_profile(request.user)
-    objects = tenant.reported_incidents.select_related("room", "assigned_to").all()
+    objects = tenant.reported_incidents.select_related("room", "assigned_to").prefetch_related("media")
     return render(request, "tenant/incidents.html", {"tenant": tenant, "objects": objects})
 
 

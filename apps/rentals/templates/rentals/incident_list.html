@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/incidents.css' %}?v=inc-c">{% endblock %}
 {% block page_title %}Sự cố{% endblock %}
 {% block content %}
 <div class="page-actions room-toolbar">
@@ -7,6 +9,10 @@
     <select name="building">
       <option value="">Tất cả tòa nhà</option>
       {% for building in buildings %}<option value="{{ building.id }}" {% if selected_building == building.id|stringformat:'s' %}selected{% endif %}>{{ building.name }}</option>{% endfor %}
+    </select>
+    <select name="category">
+      <option value="">Mọi loại sự cố</option>
+      {% for code, label in category_choices %}<option value="{{ code }}" {% if category == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
     <select name="priority">
       <option value="">Mọi mức ưu tiên</option>
@@ -17,7 +23,7 @@
       {% for code, label in status_choices %}<option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
     <button class="btn" type="submit">Lọc dữ liệu</button>
-    {% if q or selected_building or priority or status %}<a class="btn" href="{% url 'incidents' %}">Xóa lọc</a>{% endif %}
+    {% if q or selected_building or category or priority or status %}<a class="btn" href="{% url 'incidents' %}">Xóa lọc</a>{% endif %}
   </form>
 </div>
 <section class="panel">
@@ -28,6 +34,7 @@
         <tr>
           <th class="row-number">STT</th>
           <th>Tiêu đề</th>
+          <th>Loại</th>
           <th>Phòng</th>
           <th>Người báo</th>
           <th>Ưu tiên</th>
@@ -41,7 +48,8 @@
         {% for x in objects %}
         <tr>
           <td class="row-number">{{ page_obj.start_index|add:forloop.counter0 }}</td>
-          <td><a href="{% url 'incident-detail' x.id %}" style="font-weight:600;color:var(--primary);text-decoration:none;">{{ x.title }}</a></td>
+          <td><a href="{% url 'incident-detail' x.id %}" style="font-weight:600;color:var(--primary);text-decoration:none;">{{ x.title }}</a>{% if x.media_count %} <span class="muted" title="{{ x.media_count }} ảnh/video đính kèm" style="white-space:nowrap;font-size:12px;">📎 {{ x.media_count }}</span>{% endif %}</td>
+          <td>{% include "includes/incident_category.html" with incident=x %}</td>
           <td>{{ x.room }}</td>
           <td><a href="{% url 'tenant-detail' x.reported_by.id %}" style="color:inherit;text-decoration:none;">{{ x.reported_by }}</a></td>
           <td><span class="badge">{{ x.get_priority_display }}</span></td>
@@ -51,7 +59,7 @@
           <td><a class="btn compact" href="{% url 'incident-detail' x.id %}">Xử lý / Chi tiết</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="9">Chưa có sự cố nào.</td></tr>
+        <tr><td colspan="10">Chưa có sự cố nào.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -59,9 +67,9 @@
 </section>
 {% if page_obj.has_other_pages %}
 <nav class="pagination" aria-label="Phân trang sự cố">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&priority={{ priority }}&status={{ status }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
-  {% for page_number in paginator.page_range %}{% if page_number == page_obj.number %}<span class="current">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&priority={{ priority }}&status={{ status }}">{{ page_number }}</a>{% endif %}{% endfor %}
-  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&priority={{ priority }}&status={{ status }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
+  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&priority={{ priority }}&status={{ status }}&category={{ category }}">Trước</a>{% else %}<span class="disabled">Trước</span>{% endif %}
+  {% for page_number in paginator.page_range %}{% if page_number == page_obj.number %}<span class="current">{{ page_number }}</span>{% elif page_number >= page_obj.number|add:'-2' and page_number <= page_obj.number|add:'2' %}<a href="?page={{ page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&priority={{ priority }}&status={{ status }}&category={{ category }}">{{ page_number }}</a>{% endif %}{% endfor %}
+  {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&building={{ selected_building }}&priority={{ priority }}&status={{ status }}&category={{ category }}">Sau</a>{% else %}<span class="disabled">Sau</span>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

@@ -1208,17 +1208,30 @@ class NotificationCreateForm(forms.Form):
 class TenantIncidentForm(StyledModelForm):
     class Meta:
         model = Incident
-        fields = ("room", "title", "description", "priority")
-        widgets = {"description": forms.Textarea(attrs={"rows": 5})}
+        fields = ("room", "category", "title", "description", "priority")
+        widgets = {
+            "title": forms.TextInput(attrs={"placeholder": "VD: Vòi nước bị rò rỉ"}),
+            "description": forms.Textarea(attrs={"rows": 5, "placeholder": "Mô tả chi tiết sự cố, vị trí, thời điểm phát hiện..."}),
+        }
 
     def __init__(self, *args, tenant=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.tenant = tenant
+        if not self.is_bound:
+            self.initial["category"] = ""
+        self.fields["category"].error_messages["required"] = "Vui lòng chọn loại sự cố."
         if tenant:
             self.fields["room"].queryset = Room.objects.filter(
                 Q(contracts__representative=tenant) | Q(contracts__members__tenant=tenant),
                 contracts__status=Contract.Status.ACTIVE,
             ).distinct()
+        self.fields["room"].empty_label = "Chọn phòng"
+        if tenant:
+            rooms = list(self.fields["room"].queryset[:2])
+            if len(rooms) == 1:
+                # Khách chỉ thuê một phòng: chọn sẵn, không cần ô trống.
+                self.fields["room"].empty_label = None
+                self.initial.setdefault("room", rooms[0].pk)
 
     def clean_room(self):
         room = self.cleaned_data["room"]
