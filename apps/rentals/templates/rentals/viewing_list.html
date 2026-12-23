@@ -33,8 +33,7 @@
       </div>
       <div class="vw-meta">
         <span><i data-lucide="door-open"></i> Phòng {{ v.room.number }} · {{ v.room.building.name }}</span>
-        <span class="vw-when{% if v.preferred_date < today and v.status in 'new,contacted,scheduled' %} late{% endif %}"><i data-lucide="calendar-clock"></i> {{ v.preferred_date|date:"d/m/Y" }} · {{ v.get_time_slot_display }}</span>
-        <span><i data-lucide="users"></i> {{ v.occupants }} người</span>
+        <span class="vw-when{% if v.preferred_date < today and v.status in 'new,contacted,scheduled' %} late{% endif %}"><i data-lucide="calendar-clock"></i> {{ v.preferred_date|date:"d/m/Y" }} · {{ v.when_display }}</span>
       </div>
       {% if v.message %}<p class="vw-msg">“{{ v.message }}”</p>{% endif %}
       <small class="muted">Gửi lúc {{ v.created_at|date:"H:i d/m/Y" }}{% if v.handled_by %} · Cập nhật bởi {{ v.handled_by.get_full_name|default:v.handled_by.username }} lúc {{ v.updated_at|date:"H:i d/m/Y" }}{% endif %}</small>

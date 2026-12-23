@@ -1,7 +1,7 @@
 """Đặt lịch xem phòng từ trang công khai và danh sách khách hẹn xem cho người quản lý."""
 
 import re
-from datetime import timedelta
+from datetime import time, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -25,6 +25,8 @@ from .services import building_managers
 RATE_LIMIT = 5  # số lần đặt lịch / giờ / IP
 MAX_DAYS_AHEAD = 60
 PHONE_RE = re.compile(r"^(0|\+?84)\d{8,10}$")
+# Giờ cụ thể khách được chọn: 07:00 → 21:00, mỗi 30 phút.
+CUSTOM_TIMES = [time(hour, minute) for hour in range(7, 22) for minute in (0, 30) if (hour, minute) <= (21, 0)]
 
 
 def normalize_phone(raw):
@@ -54,15 +56,15 @@ def build_request(room, post, ip=None):
     slot = post.get("time_slot") or ViewingRequest.TimeSlot.MORNING
     if slot not in ViewingRequest.TimeSlot.values:
         raise ValidationError("Khung giờ không hợp lệ.")
-    occupants = re.sub(r"\D", "", post.get("occupants") or "") or "1"
-    occupants = int(occupants[:2])
-    if occupants < 1:
-        occupants = 1
-    if room.max_occupants and occupants > room.max_occupants:
-        raise ValidationError(f"Phòng này tối đa {room.max_occupants} người ở.")
+    preferred_time = None
+    if slot == ViewingRequest.TimeSlot.CUSTOM:
+        raw = (post.get("preferred_time") or "").strip()
+        preferred_time = next((t for t in CUSTOM_TIMES if f"{t:%H:%M}" == raw), None)
+        if preferred_time is None:
+            raise ValidationError("Vui lòng chọn giờ muốn xem phòng (từ 07:00 đến 21:00).")
     return ViewingRequest(
         room=room, full_name=full_name, phone=phone, email=email, preferred_date=day, time_slot=slot,
-        occupants=occupants, message=(post.get("message") or "").strip()[:1000], ip_address=ip,
+        preferred_time=preferred_time, message=(post.get("message") or "").strip()[:1000], ip_address=ip,
     )
 
 
@@ -70,7 +72,7 @@ def notify_viewing_request(viewing):
     building = viewing.room.building
     content = (
         f"{viewing.full_name} ({viewing.phone}) muốn xem phòng {viewing.room.number} - {building.name} "
-        f"ngày {viewing.preferred_date:%d/%m/%Y}, {viewing.get_time_slot_display().lower()}, {viewing.occupants} người ở."
+        f"ngày {viewing.preferred_date:%d/%m/%Y}, {viewing.when_display.lower()}."
         + (f" Lời nhắn: {viewing.message[:200]}" if viewing.message else "")
     )
     Notification.objects.bulk_create([
@@ -113,8 +115,8 @@ def public_viewing_request(request, room_id):
     ).first()
     if duplicate:
         duplicate.preferred_date, duplicate.time_slot = viewing.preferred_date, viewing.time_slot
-        duplicate.occupants, duplicate.message = viewing.occupants, viewing.message or duplicate.message
-        duplicate.save(update_fields=["preferred_date", "time_slot", "occupants", "message", "updated_at"])
+        duplicate.preferred_time, duplicate.message = viewing.preferred_time, viewing.message or duplicate.message
+        duplicate.save(update_fields=["preferred_date", "time_slot", "preferred_time", "message", "updated_at"])
         return _public_reply(request, room, True, "Đã cập nhật yêu cầu đặt lịch trước đó của bạn. Chúng tôi sẽ sớm liên hệ.")
     viewing.save()
     notify_viewing_request(viewing)

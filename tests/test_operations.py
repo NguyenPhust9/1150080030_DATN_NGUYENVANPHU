@@ -121,7 +121,7 @@ class HandoverTests(OpsSetup):
 class ViewingRequestTests(OpsSetup):
     def payload(self, **extra):
         data = {"full_name": "Phạm Thị Xem", "phone": "0987 654 321", "preferred_date": self.today_vn(2),
-                "time_slot": "evening", "occupants": "2", "message": "Có chỗ để xe không?"}
+                "time_slot": "evening", "message": "Có chỗ để xe không?"}
         data.update(extra)
         return data
 
@@ -140,6 +140,13 @@ class ViewingRequestTests(OpsSetup):
         self.client.post(url, self.payload(time_slot="morning"), HTTP_X_REQUESTED_WITH="fetch")
         self.assertEqual(ViewingRequest.objects.count(), 1)
         self.assertEqual(ViewingRequest.objects.get().time_slot, "morning")
+        # Chọn giờ cụ thể: lưu giờ 24h, hiển thị cho người quản lý.
+        self.client.post(url, self.payload(time_slot="custom", preferred_time="09:30"), HTTP_X_REQUESTED_WITH="fetch")
+        viewing = ViewingRequest.objects.get()
+        self.assertEqual(f"{viewing.preferred_time:%H:%M}", "09:30")
+        self.assertEqual(viewing.when_display, "lúc 09:30")
+        self.assertContains(detail, 'value="custom"')
+        self.assertNotContains(detail, 'name="occupants"')
 
     def test_validation_honeypot_and_occupied_room(self):
         url = reverse("public-viewing-request", args=[self.free_room.pk])
@@ -147,8 +154,10 @@ class ViewingRequestTests(OpsSetup):
         self.assertEqual(bad.status_code, 400)
         past = self.client.post(url, self.payload(preferred_date=self.today_vn(-1)), HTTP_X_REQUESTED_WITH="fetch")
         self.assertIn("quá khứ", past.json()["message"])
-        crowd = self.client.post(url, self.payload(occupants="5"), HTTP_X_REQUESTED_WITH="fetch")
-        self.assertIn("tối đa 2", crowd.json()["message"])
+        no_time = self.client.post(url, self.payload(time_slot="custom"), HTTP_X_REQUESTED_WITH="fetch")
+        self.assertIn("chọn giờ", no_time.json()["message"])
+        odd_time = self.client.post(url, self.payload(time_slot="custom", preferred_time="23:00"), HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(odd_time.status_code, 400)
         bot = self.client.post(url, self.payload(website="spam.example"), HTTP_X_REQUESTED_WITH="fetch")
         self.assertTrue(bot.json()["ok"])
         self.assertFalse(ViewingRequest.objects.exists())

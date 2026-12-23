@@ -10,8 +10,8 @@ import cloudinary.uploader
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from cloudinary.utils import api_sign_request
-from django.contrib import messages
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -20,23 +20,16 @@ from django.db import transaction
 from django.db.models import Count, Exists, F, Min, OuterRef, ProtectedError, Q, Subquery, Sum
 from django.db.models.functions import Abs, TruncMonth
 from django.http import HttpResponse, JsonResponse
-from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
-from .contract_document import build_contract_blocks, build_contract_docx
-from .date_widgets import parse_vn_date
-from .invoice_views import attach_actions, sheet_context, transfer_qr
-from .deposits import deposit_preview, deposit_totals, settlement_summary
-from .handovers import handover_rows
-from .invoice_builder import contract_meter_prices, create_invoice_from_lines, invoice_form_data
+
+from .chat_media import ChatUploadError, chat_image_url, prepare_chat_images, remove_chat_uploads, upload_chat_images
 from .chat_presence import offline_presence, presence_for_users
-from .reminders import mark_overdue_invoices, recently_reminded
-from .incident_media import INCIDENT_MAX_FILES, INCIDENT_MAX_IMAGE_MB, INCIDENT_MAX_VIDEO_MB, parse_incident_media
-from .chat_media import prepare_chat_images, upload_chat_images, remove_chat_uploads, chat_image_url, ChatUploadError
-from .list_metrics import building_filter_value, financial_period_filters, invoice_metrics, payment_metrics
+from .contract_document import build_contract_blocks, build_contract_docx
 from .contract_listing import (
     CONTRACT_STATUS_CHOICES,
     EXPIRING_DAYS,
@@ -44,7 +37,8 @@ from .contract_listing import (
     contract_presentation,
     contract_status_filters,
 )
-
+from .date_widgets import parse_vn_date
+from .deposits import deposit_preview, deposit_totals, settlement_summary
 from .forms import (
     BuildingForm,
     ContractForm,
@@ -68,21 +62,26 @@ from .forms import (
     TenantIncidentForm,
     TenantUserLinkForm,
 )
+from .handovers import handover_rows
+from .incident_media import INCIDENT_MAX_FILES, INCIDENT_MAX_IMAGE_MB, INCIDENT_MAX_VIDEO_MB, parse_incident_media
+from .invoice_builder import contract_meter_prices, create_invoice_from_lines, invoice_form_data
+from .invoice_views import attach_actions, sheet_context, transfer_qr
+from .list_metrics import building_filter_value, financial_period_filters, invoice_metrics, payment_metrics
 from .models import (
     Amenity,
     Building,
-    ChatMessage,
     ChatImage,
-    MessageReaction,
+    ChatMessage,
     Contract,
     Conversation,
     Incident,
     IncidentMedia,
-    PaymentClaim,
     Invoice,
+    MessageReaction,
     MeterReading,
     Notification,
     Payment,
+    PaymentClaim,
     Room,
     RoomMedia,
     Service,
@@ -108,11 +107,11 @@ from .permissions import (
     is_tenant,
     require_operator,
 )
+from .reminders import mark_overdue_invoices, recently_reminded
 from .services import (
     activate_contract,
     add_contract_member,
     add_invoice_item,
-    notify_new_incident,
     attach_air_conditioner_fee,
     attach_contract_service,
     cancel_contract,
@@ -123,17 +122,19 @@ from .services import (
     get_previous_meter_reading_value,
     issue_invoice,
     notify_expiring_contracts,
-    room_turnover_info,
+    notify_new_incident,
     record_payment,
     remove_contract_member,
     remove_contract_service,
     remove_invoice_item,
     renew_contract,
+    room_turnover_info,
     send_targeted_notifications,
     terminate_contract,
     update_incident_management,
     void_payment,
 )
+from .viewing_views import CUSTOM_TIMES
 
 
 def _is_tenant(user):
@@ -337,6 +338,7 @@ def public_room_detail(request, room_id):
         "related_rooms": related_rooms,
         "room_images": room.media.filter(media_type=RoomMedia.MediaType.IMAGE).order_by("-is_primary", "-created_at", "-id"),
         "room_videos": room.media.filter(media_type=RoomMedia.MediaType.VIDEO).order_by("-created_at", "-id"),
+        "viewing_times": [f"{t:%H:%M}" for t in CUSTOM_TIMES],
     })
 
 

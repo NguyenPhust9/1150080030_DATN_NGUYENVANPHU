@@ -12,6 +12,9 @@
 .viewing-form .wide { grid-column: 1 / -1; }
 .viewing-form .btn.wide { display: inline-flex; justify-content: center; align-items: center; gap: 8px; width: 100%; }
 .viewing-form .btn[disabled] { opacity: .6; cursor: wait; }
+/* Khi chưa chọn "Giờ cụ thể", ô Email chiếm cả hàng cho cân đối. */
+.viewing-form .viewing-time[hidden] { display: none; }
+.viewing-form .viewing-time[hidden] + label { grid-column: 1 / -1; }
 .viewing-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .viewing-result { grid-column: 1 / -1; padding: 10px 12px; border-radius: 9px; font-size: 14px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; margin-bottom: 10px; }
 .viewing-form .viewing-result { margin-bottom: 0; }

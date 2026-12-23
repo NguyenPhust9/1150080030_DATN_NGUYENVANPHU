@@ -3,6 +3,19 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!form) return;
   const result = document.getElementById("viewing-result");
   const submit = document.getElementById("viewing-submit");
+  const slot = document.getElementById("viewing-slot");
+  const timeBox = document.getElementById("viewing-time");
+  const timeSelect = timeBox?.querySelector("select");
+  const syncTime = () => {
+    if (!slot || !timeBox) return;
+    const custom = slot.value === "custom";
+    timeBox.hidden = !custom;
+    timeSelect.disabled = !custom;
+    timeSelect.required = custom;
+    if (!custom) timeSelect.value = "";
+  };
+  slot?.addEventListener("change", () => { syncTime(); if (slot.value === "custom") timeSelect.focus(); });
+  syncTime();
   const show = (text, ok) => {
     result.hidden = false;
     result.textContent = text;
@@ -27,7 +40,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!data) throw new Error();
       show(data.message, data.ok);
       if (data.ok) {
-        form.querySelectorAll("input:not([type=hidden]):not([name=occupants]), textarea").forEach(field => { field.value = ""; });
+        form.querySelectorAll("input:not([type=hidden]), textarea").forEach(field => { field.value = ""; });
+        if (slot) { slot.value = "morning"; syncTime(); }
       }
     } catch {
       show("Không gửi được yêu cầu. Vui lòng kiểm tra mạng hoặc gọi 0902966704.", false);

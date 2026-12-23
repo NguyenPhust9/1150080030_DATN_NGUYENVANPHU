@@ -1112,6 +1112,7 @@ class ViewingRequest(UUIDTimeStampedModel):
         MORNING = "morning", "Buổi sáng (8h–11h)"
         AFTERNOON = "afternoon", "Buổi chiều (13h–17h)"
         EVENING = "evening", "Buổi tối (18h–20h)"
+        CUSTOM = "custom", "Giờ cụ thể"
 
     room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="viewing_requests", verbose_name="phòng")
     full_name = models.CharField("họ tên", max_length=120)
@@ -1119,6 +1120,7 @@ class ViewingRequest(UUIDTimeStampedModel):
     email = models.EmailField("email", blank=True)
     preferred_date = models.DateField("ngày muốn xem")
     time_slot = models.CharField("khung giờ", max_length=20, choices=TimeSlot.choices, default=TimeSlot.MORNING)
+    preferred_time = models.TimeField("giờ cụ thể", null=True, blank=True)
     occupants = models.PositiveSmallIntegerField("số người ở", default=1)
     message = models.TextField("lời nhắn", blank=True)
     status = models.CharField("trạng thái", max_length=20, choices=Status.choices, default=Status.NEW, db_index=True)
@@ -1132,6 +1134,13 @@ class ViewingRequest(UUIDTimeStampedModel):
         ordering = ("-created_at",)
         verbose_name = "lịch xem phòng"
         verbose_name_plural = "lịch xem phòng"
+
+    @property
+    def when_display(self):
+        """Khung giờ khách chọn, hoặc giờ cụ thể dạng 24h (VD: lúc 09:30)."""
+        if self.time_slot == self.TimeSlot.CUSTOM and self.preferred_time:
+            return f"lúc {self.preferred_time:%H:%M}"
+        return self.get_time_slot_display()
 
     def __str__(self):
         return f"{self.full_name} - {self.room}"
