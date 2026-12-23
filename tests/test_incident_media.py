@@ -116,3 +116,22 @@ class TenantIncidentReportTests(TestCase):
         self.assertContains(detail, "Ảnh / video đính kèm (2)")
         self.assertContains(detail, VID["url"])
         self.assertContains(detail, "Điện nước")
+
+    def test_new_incident_notifies_admin_owner_and_staff(self):
+        from apps.rentals.models import Notification
+
+        admin = User.objects.create_user(username="admin_inc", password="Password123!", role="admin")
+        staff = User.objects.create_user(username="staff_inc", password="Password123!", role="staff")
+        self.room.building.staff.add(staff)
+        self.post(priority="urgent", media_payload=json.dumps([IMG]))
+        notes = Notification.objects.filter(title__contains="Vòi nước rò rỉ")
+        self.assertEqual({n.recipient_id for n in notes}, {admin.pk, self.owner.pk, staff.pk})
+        note = notes.get(recipient=self.owner)
+        self.assertTrue(note.title.startswith("🚨 Sự cố khẩn cấp"))
+        self.assertIn("Điện nước", note.content)
+        self.assertIn("1 ảnh/video", note.content)
+        self.assertFalse(note.is_read)
+        self.client.force_login(self.owner)
+        listing = self.client.get(reverse("incidents"))
+        self.assertContains(listing, "prio badge-status-prio-urgent")
+        self.assertContains(listing, "badge-status-inc-open")

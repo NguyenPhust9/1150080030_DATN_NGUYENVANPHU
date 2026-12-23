@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/incidents.css' %}?v=inc-c">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/incidents.css' %}?v=inc-f">{% endblock %}
 {% block page_title %}Yêu cầu hỗ trợ{% endblock %}
 {% block content %}
 <div class="page-actions"><span></span><a class="btn primary" href="{% url 'tenant-incident-create' %}">Gửi yêu cầu mới</a></div>
@@ -19,8 +19,8 @@
             {% if x.media.all %}<div class="inc-thumbs">{% for m in x.media.all %}<a class="{{ m.media_type }}" href="{{ m.url }}" target="_blank" rel="noopener" title="Xem {% if m.media_type == 'video' %}video{% else %}ảnh{% endif %}">{% if m.media_type == 'video' %}<video src="{{ m.url }}#t=0.5" muted preload="metadata"></video>{% else %}<img src="{{ m.url }}" alt="Ảnh sự cố" loading="lazy">{% endif %}</a>{% endfor %}</div>{% endif %}
             {% if x.resolution_notes %}<div class="muted" style="margin-top:6px;"><strong>Phản hồi:</strong> {{ x.resolution_notes|truncatechars:120 }}</div>{% endif %}
           </td>
-          <td>{{ x.get_priority_display }}</td>
-          <td><span class="badge">{{ x.get_status_display }}</span></td>
+          <td><span class="badge prio badge-status-prio-{{ x.priority }}">{{ x.get_priority_display }}</span></td>
+          <td><span class="badge badge-status-inc-{{ x.status }}">{{ x.get_status_display }}</span></td>
           <td>{{ x.assigned_to|default:"Chưa phân công" }}</td>
         </tr>
         {% empty %}

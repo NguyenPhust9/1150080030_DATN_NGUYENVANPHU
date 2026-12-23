@@ -1154,3 +1154,36 @@ def notify_expiring_contracts(contracts_qs, *, days: int = 30, actor=None, creat
         created.extend(notify_contract_tenants(contract, title=title, content=content, created_by=actor))
     return created
 
+
+
+def notify_new_incident(incident: Incident) -> list[Notification]:
+    """Báo cho admin, chủ tòa nhà và nhân viên tòa nhà khi khách thuê gửi sự cố mới."""
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    building = incident.room.building
+    recipients = {user.pk: user for user in User.objects.filter(is_active=True, role=User.Role.ADMIN)}
+    if building.owner_id and building.owner.is_active:
+        recipients[building.owner_id] = building.owner
+    for user in building.staff.filter(is_active=True):
+        recipients[user.pk] = user
+    reporter = incident.reported_by
+    recipients.pop(getattr(reporter, "user_id", None), None)
+    media_count = incident.media.count()
+    content = (
+        f"{reporter.full_name} báo sự cố \"{incident.title}\" tại {building.name} - phòng {incident.room.number}. "
+        f"Loại: {incident.get_category_display()} · Ưu tiên: {incident.get_priority_display()}"
+        + (f" · {media_count} ảnh/video đính kèm" if media_count else "")
+        + "."
+    )
+    prefix = "🚨 Sự cố khẩn cấp" if incident.priority == Incident.Priority.URGENT else "Sự cố mới"
+    return Notification.objects.bulk_create([
+        Notification(
+            title=f"{prefix}: {incident.title}"[:200],
+            content=content,
+            recipient=user,
+            building=building,
+            created_by=reporter.user if reporter.user_id else None,
+        )
+        for user in recipients.values()
+    ])

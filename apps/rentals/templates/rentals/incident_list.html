@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/incidents.css' %}?v=inc-c">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/incidents.css' %}?v=inc-f">{% endblock %}
 {% block page_title %}Sự cố{% endblock %}
 {% block content %}
 <div class="page-actions room-toolbar">
@@ -52,9 +52,9 @@
           <td>{% include "includes/incident_category.html" with incident=x %}</td>
           <td>{{ x.room }}</td>
           <td><a href="{% url 'tenant-detail' x.reported_by.id %}" style="color:inherit;text-decoration:none;">{{ x.reported_by }}</a></td>
-          <td><span class="badge">{{ x.get_priority_display }}</span></td>
+          <td><span class="badge prio badge-status-prio-{{ x.priority }}">{{ x.get_priority_display }}</span></td>
           <td>{% if x.assigned_to %}{{ x.assigned_to.get_full_name|default:x.assigned_to.username }}{% else %}<span class="muted">Chưa phân công</span>{% endif %}</td>
-          <td><span class="badge">{{ x.get_status_display }}</span></td>
+          <td><span class="badge badge-status-inc-{{ x.status }}">{{ x.get_status_display }}</span></td>
           <td>{{ x.created_at|date:"d/m/Y H:i" }}</td>
           <td><a class="btn compact" href="{% url 'incident-detail' x.id %}">Xử lý / Chi tiết</a></td>
         </tr>

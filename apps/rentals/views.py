@@ -109,6 +109,7 @@ from .services import (
     activate_contract,
     add_contract_member,
     add_invoice_item,
+    notify_new_incident,
     attach_air_conditioner_fee,
     attach_contract_service,
     cancel_contract,
@@ -1785,6 +1786,7 @@ def tenant_report_incident(request):
             incident.reported_by = tenant
             incident.save()
             IncidentMedia.objects.bulk_create([IncidentMedia(incident=incident, **item) for item in media_items])
+            notify_new_incident(incident)
         messages.success(request, "Đã gửi yêu cầu hỗ trợ. Ban quản lý sẽ phản hồi sớm.")
         return redirect("tenant-incidents")
     return render(request, "tenant/incident_form.html", {
